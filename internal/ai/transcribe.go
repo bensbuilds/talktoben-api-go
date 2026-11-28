@@ -58,9 +58,9 @@ func (t *OpenAITranscriber) Transcribe(ctx context.Context, filename string, aud
 	defer cancel()
 
 	res, err := t.client.Audio.Transcriptions.New(ctx, openai.AudioTranscriptionNewParams{
-		File:     namedAudio{Reader: audio, name: name},
+		File: namedAudio{Reader: audio, name: name},
 		// Whisper-1 remains the current default; OpenAI announced a 2027-02-26 sunset.
-		Model: openai.AudioModelWhisper1, //nolint:staticcheck // SA1019: replacement TBD before shutdown date
+		Model:    openai.AudioModelWhisper1, //nolint:staticcheck // SA1019: replacement TBD before shutdown date
 		Language: openai.String("en"),
 	})
 	if err != nil {
