@@ -72,7 +72,7 @@ func (s *Store) Save(ctx context.Context, entry Entry) error {
 	if err != nil {
 		return fmt.Errorf("open askben log: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if _, err := f.Write(line); err != nil {
 		return fmt.Errorf("write askben log: %w", err)
 	}
@@ -119,7 +119,7 @@ func (s *Store) postWebhook(ctx context.Context, entry Entry) error {
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return fmt.Errorf("status %d", res.StatusCode)
 	}

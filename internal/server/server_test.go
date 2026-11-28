@@ -297,7 +297,7 @@ func get(t *testing.T, srv *Server, path, origin string) *http.Response {
 
 func decode(t *testing.T, res *http.Response, dest any) {
 	t.Helper()
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if err := json.NewDecoder(res.Body).Decode(dest); err != nil {
 		t.Fatalf("decode: %v", err)
 	}

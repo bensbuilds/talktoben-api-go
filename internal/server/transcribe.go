@@ -30,7 +30,7 @@ func (s *Server) transcribeHandler(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	filename := "audio.webm"
 	if header != nil && strings.TrimSpace(header.Filename) != "" {

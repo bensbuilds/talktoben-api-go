@@ -97,7 +97,7 @@ func (c *OpenAICompleter) Complete(ctx context.Context, messages []chat.Message,
 		defer cancel()
 
 		stream := c.stream(reqCtx, params)
-		defer stream.Close()
+		defer func() { _ = stream.Close() }()
 
 		for stream.Next() {
 			chunk := stream.Current()

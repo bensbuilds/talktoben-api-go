@@ -33,7 +33,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "open %s: %v\n", *path, err)
 		os.Exit(1)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	byNorm := map[string]*row{}
 	scanner := bufio.NewScanner(f)

@@ -122,7 +122,7 @@ func (s *Server) notFound(w http.ResponseWriter, _ *http.Request) {
 
 func allowMethod(method string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != method && !(method == http.MethodGet && r.Method == http.MethodHead) {
+		if r.Method != method && (method != http.MethodGet || r.Method != http.MethodHead) {
 			w.Header().Set("Allow", method)
 			writeJSON(w, http.StatusMethodNotAllowed, errorBody{Error: "method not allowed"})
 			return

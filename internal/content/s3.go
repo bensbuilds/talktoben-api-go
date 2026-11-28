@@ -83,7 +83,7 @@ func getObject(ctx context.Context, client *s3.Client, bucket, key string) ([]by
 	if err != nil {
 		return nil, fmt.Errorf("s3://%s/%s: %w", bucket, key, err)
 	}
-	defer out.Body.Close()
+	defer func() { _ = out.Body.Close() }()
 	raw, err := io.ReadAll(out.Body)
 	if err != nil {
 		return nil, fmt.Errorf("read s3://%s/%s: %w", bucket, key, err)

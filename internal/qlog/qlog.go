@@ -74,7 +74,7 @@ func (s *Store) Save(entry Entry) error {
 	if err != nil {
 		return fmt.Errorf("open qlog: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if _, err := f.Write(line); err != nil {
 		return fmt.Errorf("write qlog: %w", err)
 	}
