@@ -4,6 +4,7 @@ Reference Go implementation of the TalkToBen HTTP API. Serves the public profile
 
 **Contract:** [`openapi.yaml`](openapi.yaml)  
 **UI:** [`talktoben.ai`](https://github.com/bensbuilds/talktoben.ai)  
+**Python twin:** [`talktoben-api-python`](https://github.com/bensbuilds/talktoben-api-python)  
 **Content:** private `talktoben-knowledge` repo → S3 (not in this repository)
 
 Other language backends should implement the same OpenAPI and load the same S3 layout — do not fork the knowledge store per language.
