@@ -17,18 +17,21 @@ Other language backends should implement the same OpenAPI and load the same S3 l
 
 ## Run locally
 
+Full stack steps: [`talktoben-openapi` local-dev](https://github.com/bensbuilds/talktoben-openapi/blob/main/docs/local-dev.md).
+
 ```powershell
-# Point at a local talktoben-knowledge checkout (preferred for laptop work)
 $env:CONTENT_DIR = "C:\Repos\talktoben-knowledge"
-# $env:OPENAI_API_KEY = "sk-..."   # optional
+$env:CORS_ALLOWED_ORIGIN = "http://localhost:3000"
+$env:CHAT_PROVIDER = "stub"   # or set OPENAI_API_KEY
 go run ./cmd/server
 ```
 
-Defaults: listen `:8080`, CORS origin `http://localhost:3000`. See `.env.example`.
+Defaults: listen `:8080`. See `.env.example`.
 
 ```powershell
 curl.exe http://localhost:8080/health
 curl.exe http://localhost:8080/api/profile
+curl.exe "http://localhost:8080/api/profile?for=example"
 ```
 
 ## Tests / lint
