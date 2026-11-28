@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  api:
+    name: Go API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::513594860898:role/talktoben-github-actions-ecr
+          aws-region: us-east-2
+      - name: Sync knowledge fixtures from S3
+        run: |
+          mkdir -p testdata/content
+          aws s3 cp s3://talktoben-knowledge-513594860898-us-east-2/profile.json testdata/content/profile.json
+          aws s3 sync s3://talktoben-knowledge-513594860898-us-east-2/knowledge/ testdata/content/knowledge/
+          aws s3 sync s3://talktoben-knowledge-513594860898-us-east-2/audiences/ testdata/content/audiences/
+      - name: Test
+        env:
+          CONTENT_DIR: ${{ github.workspace }}/testdata/content
+        run: go test ./...

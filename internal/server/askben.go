@@ -1,0 +1,73 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"talktoben.ai/services/api/internal/askben"
+)
+
+type askBenRequest struct {
+	Question string `json:"question"`
+	Reply    string `json:"reply"`
+}
+
+func (s *Server) askBenHandler(w http.ResponseWriter, r *http.Request) {
+	if s.askBen == nil {
+		writeJSON(w, http.StatusServiceUnavailable, errorBody{Error: "ask ben is not configured"})
+		return
+	}
+
+	var body askBenRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, errorBody{Error: "request body must be JSON with a question"})
+		return
+	}
+	question := strings.TrimSpace(body.Question)
+	if question == "" {
+		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is required"})
+		return
+	}
+	if len(question) > 4000 {
+		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is too long"})
+		return
+	}
+	reply := strings.TrimSpace(body.Reply)
+	if len(reply) > 8000 {
+		reply = reply[:8000]
+	}
+
+	entry := askben.Entry{
+		ID:        newRequestID(),
+		CreatedAt: time.Now().UTC(),
+		Question:  question,
+		Reply:     reply,
+	}
+	if err := s.askBen.Save(r.Context(), entry); err != nil {
+		var notify *askben.NotifyError
+		if errors.As(err, &notify) {
+			s.log.Warn("ask ben webhook failed", "err", notify.Err, "id", entry.ID)
+		} else {
+			s.log.Error("ask ben save", "err", err)
+			writeJSON(w, http.StatusInternalServerError, errorBody{Error: "could not save question"})
+			return
+		}
+	}
+
+	s.log.Info("ask ben recorded",
+		"id", entry.ID,
+		"question", entry.Question,
+	)
+	writeJSON(w, http.StatusAccepted, struct {
+		ID      string `json:"id"`
+		Message string `json:"message"`
+	}{
+		ID:      entry.ID,
+		Message: "Thanks — this was sent to Ben to review.",
+	})
+}

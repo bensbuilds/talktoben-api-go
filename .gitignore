@@ -1,0 +1,13 @@
+.bin/
+*.exe
+data/
+testdata/content/
+.tmp/
+
+.env
+.env.local
+.env.*.local
+!.env.example
+
+.DS_Store
+*.pem

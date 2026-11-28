@@ -1,0 +1,176 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/joho/godotenv"
+
+	"talktoben.ai/services/api/internal/ai"
+	"talktoben.ai/services/api/internal/askben"
+	"talktoben.ai/services/api/internal/audience"
+	"talktoben.ai/services/api/internal/chat"
+	"talktoben.ai/services/api/internal/config"
+	"talktoben.ai/services/api/internal/content"
+	"talktoben.ai/services/api/internal/knowledge"
+	"talktoben.ai/services/api/internal/profile"
+	"talktoben.ai/services/api/internal/qlog"
+	"talktoben.ai/services/api/internal/server"
+)
+
+func main() {
+	loadDotEnv()
+	cfg, err := config.FromEnv()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "config: %v\n", err)
+		os.Exit(1)
+	}
+	logger := newLogger(os.Stderr, cfg)
+	store, err := content.Load(context.Background(), cfg.ContentS3Bucket, cfg.AWSRegion, cfg.ContentDir)
+	if err != nil {
+		logger.Error("load content", "err", err)
+		os.Exit(1)
+	}
+	completer, err := newCompleter(cfg, store.Knowledge, store.Audiences)
+	if err != nil {
+		logger.Error("chat provider", "err", err)
+		os.Exit(1)
+	}
+	transcriber := newTranscriber(cfg)
+	askBen, err := askben.NewStore(cfg.AskBenLogPath, cfg.AskBenWebhookURL)
+	if err != nil {
+		logger.Error("ask ben store", "err", err)
+		os.Exit(1)
+	}
+	questions, err := qlog.NewStore(cfg.ChatQuestionLogPath)
+	if err != nil {
+		logger.Error("chat question log", "err", err)
+		os.Exit(1)
+	}
+	logger.Info("chat provider ready",
+		"provider", cfg.ChatProvider,
+		"model", cfg.OpenAIModel,
+		"max_output_tokens", cfg.MaxOutputTokens,
+		"content_source", store.Source,
+		"audiences", store.Audiences.Len(),
+		"transcribe", transcriber != nil,
+		"ask_ben_log", askBen.Path(),
+		"ask_ben_webhook", cfg.AskBenWebhookURL != "",
+		"chat_question_log", questions.Path(),
+	)
+	if err := serve(logger, cfg, store.Profile, store.Audiences, completer, transcriber, askBen, questions); err != nil {
+		logger.Error("server", "err", err)
+		os.Exit(1)
+	}
+}
+
+func newLogger(w io.Writer, cfg config.Config) *slog.Logger {
+	opts := &slog.HandlerOptions{Level: cfg.LogLevel}
+	var handler slog.Handler = slog.NewTextHandler(w, opts)
+	if cfg.LogJSON {
+		handler = slog.NewJSONHandler(w, opts)
+	}
+	return slog.New(handler)
+}
+
+func newCompleter(cfg config.Config, bundle knowledge.Bundle, audiences audience.Catalog) (chat.Completer, error) {
+	switch cfg.ChatProvider {
+	case config.ProviderStub:
+		return chat.StubCompleter{}, nil
+	case config.ProviderOpenAI:
+		return ai.NewOpenAI(ai.OpenAIConfig{
+			APIKey:          cfg.OpenAIAPIKey,
+			Model:           cfg.OpenAIModel,
+			SystemPrompt:    bundle.SystemPrompt(),
+			Audiences:       audiences,
+			MaxOutputTokens: cfg.MaxOutputTokens,
+		})
+	default:
+		return nil, fmt.Errorf("unsupported chat provider %q", cfg.ChatProvider)
+	}
+}
+
+func newTranscriber(cfg config.Config) ai.Transcriber {
+	if strings.TrimSpace(cfg.OpenAIAPIKey) == "" {
+		return nil
+	}
+	t, err := ai.NewOpenAITranscriber(cfg.OpenAIAPIKey)
+	if err != nil {
+		return nil
+	}
+	return t
+}
+
+func serve(
+	logger *slog.Logger,
+	cfg config.Config,
+	doc profile.Profile,
+	audiences audience.Catalog,
+	completer chat.Completer,
+	transcriber ai.Transcriber,
+	askBen *askben.Store,
+	questions *qlog.Store,
+) error {
+	// Interrupt is Ctrl+C. SIGTERM is what a process manager sends before
+	// it kills the process. Same idea as IHostApplicationLifetime stopping
+	// the generic host.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	httpServer := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           server.New(logger, doc, audiences, cfg.CORSAllowedOrigin, completer, transcriber, askBen, questions).Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		// ReadTimeout bounds how long the server waits for the request
+		// itself. It does not cut off the response. WriteTimeout stays
+		// unset so a streaming reply can stay open.
+		ReadTimeout: 10 * time.Second,
+		IdleTimeout: 60 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("listening", "addr", cfg.Addr, "cors_origin", cfg.CORSAllowedOrigin)
+		err := httpServer.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+			return
+		}
+		errCh <- nil
+	}()
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+		logger.Info("shutting down")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return httpServer.Shutdown(shutdownCtx)
+}
+
+// loadDotEnv pulls local secrets from .env without overriding real process env.
+// Missing files are fine — production can still inject OPENAI_API_KEY directly.
+func loadDotEnv() {
+	candidates := []string{".env"}
+	if exe, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Join(filepath.Dir(exe), ".env"))
+	}
+	for _, path := range candidates {
+		if err := godotenv.Load(path); err == nil {
+			return
+		}
+	}
+}

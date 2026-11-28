@@ -1,0 +1,56 @@
+# TalkToBen API (Go)
+
+Reference Go implementation of the TalkToBen HTTP API. Serves the public profile and streams chat replies grounded in approved career notes.
+
+**Contract:** [`openapi.yaml`](openapi.yaml)  
+**UI:** [`talktoben.ai`](https://github.com/bensbuilds/talktoben.ai)  
+**Content:** private `talktoben-knowledge` repo → S3 (not in this repository)
+
+Other language backends should implement the same OpenAPI and load the same S3 layout — do not fork the knowledge store per language.
+
+## Prerequisites
+
+- Go 1.27.3
+- OpenAI API key for real replies (optional; without it the API uses a stub provider)
+- Local content checkout **or** AWS credentials for the private knowledge bucket
+
+## Run locally
+
+```powershell
+# Point at a local talktoben-knowledge checkout (preferred for laptop work)
+$env:CONTENT_DIR = "C:\Repos\talktoben-knowledge"
+# $env:OPENAI_API_KEY = "sk-..."   # optional
+go run ./cmd/server
+```
+
+Defaults: listen `:8080`, CORS origin `http://localhost:3000`. See `.env.example`.
+
+```powershell
+curl.exe http://localhost:8080/health
+curl.exe http://localhost:8080/api/profile
+```
+
+## Tests
+
+CI syncs fixtures from S3. Locally:
+
+```powershell
+$env:CONTENT_DIR = "C:\Repos\talktoben-knowledge"
+go test ./...
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ADDR` | `:8080` | Listen address |
+| `CORS_ALLOWED_ORIGIN` | `http://localhost:3000` | Exact browser origin (`*` rejected) |
+| `CHAT_PROVIDER` | auto | `openai` or `stub` |
+| `OPENAI_API_KEY` | | Required for OpenAI provider |
+| `CONTENT_DIR` | | Local knowledge root (profile.json, knowledge/, audiences/) |
+| `CONTENT_S3_BUCKET` | | Production content bucket |
+| `AWS_REGION` | | Required with S3 |
+
+## Deploy
+
+Amazon ECS Express Mode. See [`docs/deploy.md`](docs/deploy.md).
