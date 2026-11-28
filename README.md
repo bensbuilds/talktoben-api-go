@@ -2,7 +2,7 @@
 
 Reference Go implementation of the TalkToBen HTTP API. Serves the public profile and streams chat replies grounded in approved career notes.
 
-**Contract:** [`openapi.yaml`](openapi.yaml)  
+**Contract:** [`talktoben-openapi`](https://github.com/bensbuilds/talktoben-openapi) (vendored [`openapi.yaml`](openapi.yaml); CI checks drift)  
 **UI:** [`talktoben.ai`](https://github.com/bensbuilds/talktoben.ai)  
 **Python twin:** [`talktoben-api-python`](https://github.com/bensbuilds/talktoben-api-python)  
 **Content:** private `talktoben-knowledge` repo → S3 (not in this repository)
@@ -31,14 +31,19 @@ curl.exe http://localhost:8080/health
 curl.exe http://localhost:8080/api/profile
 ```
 
-## Tests
+## Tests / lint
 
-CI syncs fixtures from S3. Locally:
+CI runs `gofmt`, `go vet`, `golangci-lint`, then tests (fixtures from S3). Locally:
 
 ```powershell
+gofmt -l .
+go vet ./...
+# make lint   # golangci-lint
 $env:CONTENT_DIR = "C:\Repos\talktoben-knowledge"
 go test ./...
 ```
+
+Agent standards: `.cursor/rules/` and `.cursor/skills/talktoben-api-go/`.
 
 ## Configuration
 

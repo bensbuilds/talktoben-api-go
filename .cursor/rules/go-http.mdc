@@ -1,0 +1,12 @@
+---
+description: Go HTTP / package conventions for TalkToBen API
+globs: "**/*.go"
+alwaysApply: false
+---
+
+# Go packages
+
+- Keep handlers thin in `internal/server`; validation/rules live in domain packages (`chat`, `profile`, `audience`, `content`).
+- Fail closed on invalid config at startup (`config.FromEnv`).
+- Prefer table-driven tests; use `CONTENT_DIR` / testkit for content fixtures — never check bio into the repo.
+- Public error messages must not leak secrets, file paths, or system prompts.

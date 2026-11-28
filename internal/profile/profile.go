@@ -37,15 +37,15 @@ type AudienceMeta struct {
 // Profile is the public document. Placeholder stays true until the copy
 // has been replaced with facts Benjamin has approved.
 type Profile struct {
-	Name        string        `json:"name"`
-	DisplayName string        `json:"displayName"`
-	Headline    string        `json:"headline"`
-	Location    string        `json:"location"`
-	Summary     string        `json:"summary"`
-	PhotoURL    string        `json:"photoUrl"`
-	Disclosure  string        `json:"disclosure"`
-	Placeholder bool          `json:"placeholder"`
-	FocusAreas  []FocusArea   `json:"focusAreas"`
+	Name           string        `json:"name"`
+	DisplayName    string        `json:"displayName"`
+	Headline       string        `json:"headline"`
+	Location       string        `json:"location"`
+	Summary        string        `json:"summary"`
+	PhotoURL       string        `json:"photoUrl"`
+	Disclosure     string        `json:"disclosure"`
+	Placeholder    bool          `json:"placeholder"`
+	FocusAreas     []FocusArea   `json:"focusAreas"`
 	Skills         []string      `json:"skills"`
 	Starters       []string      `json:"starters"`
 	OpeningMessage string        `json:"openingMessage"`

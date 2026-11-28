@@ -1,0 +1,14 @@
+---
+description: TalkToBen Go API standards (always on)
+alwaysApply: true
+---
+
+# talktoben-api-go
+
+- Reference implementation of the shared OpenAPI contract. Python must stay behavior-compatible; do not invent a second knowledge layout.
+- Content loads at runtime from `CONTENT_S3_BUCKET` or `CONTENT_DIR` (private `talktoben-knowledge`). Never embed `profile.json`, `knowledge/*.md`, or audience JSON in git or the image.
+- Reject `CORS_ALLOWED_ORIGIN=*`. Keep a single explicit origin.
+- Chat streams SSE (`token` / `done` / `error`). Do not store full transcripts server-side.
+- Secrets: OpenAI via env / Secrets Manager only — never commit `.env`.
+- Before finishing Go changes: `gofmt`, `go vet`, prefer `make lint` / CI golangci-lint, then `go test ./...` with content available.
+- Module path is still `talktoben.ai/services/api` (historical). Do not rename casually without updating all imports.
