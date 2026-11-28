@@ -32,7 +32,8 @@ jobs:
       - name: Lint
         uses: golangci/golangci-lint-action@v8
         with:
-          version: v2.1.6
+          # Needs a release built with Go >= module toolchain (1.27.3).
+          version: v2.15.0
           args: ./...
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
