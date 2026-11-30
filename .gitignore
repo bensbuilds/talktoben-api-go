@@ -11,3 +11,8 @@ testdata/content/
 
 .DS_Store
 *.pem
+
+# Test coverage
+coverage.out
+*.out
+

@@ -12,6 +12,12 @@ description: Standards and workflows for the TalkToBen Go API reference implemen
 3. **CORS is one origin** — reject `*`.
 4. **No transcript storage** — browser sends history each turn; SSE `token` / `done` / `error`.
 
+## Quality bar
+
+1. **100% statement coverage** of `./internal/...` — use fixtures/mocks (no real knowledge in git). Exclude `cmd/*/main.go` entrypoints only; document that exclusion. Gate CI with `go test ./internal/... -coverprofile=...` and fail under 100% once the suite reaches it (until then keep raising coverage; do not regress).
+2. **100% godoc** on exported identifiers in `internal/` and any public packages. One-line package comments on every package.
+3. **No smells** — `gofmt`, `go vet`, prefer `make lint` / golangci-lint clean. No unused code, silent swallowed errors, or duplicated OpenAPI behavior vs Python.
+
 ## Local checks
 
 ```powershell
@@ -19,7 +25,9 @@ gofmt -l .
 go vet ./...
 # optional: make lint
 $env:CONTENT_DIR = "C:\Repos\talktoben-knowledge"
-go test ./...
+$env:CHAT_PROVIDER = "stub"
+go test ./internal/... -coverprofile=coverage.out
+go tool cover -func=coverage.out
 ```
 
 ## S3 layout (shared)

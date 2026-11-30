@@ -5,6 +5,7 @@ package qlog
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -70,7 +71,7 @@ func (s *Store) Save(entry Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	f, err := os.OpenFile(s.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := openAppend(s.path)
 	if err != nil {
 		return fmt.Errorf("open qlog: %w", err)
 	}
@@ -98,4 +99,9 @@ func Normalize(question string) string {
 	s = nonWord.ReplaceAllString(s, " ")
 	fields := strings.FieldsFunc(s, unicode.IsSpace)
 	return strings.Join(fields, " ")
+}
+
+// openAppend opens the JSONL log for appending. Tests replace it to inject write failures.
+var openAppend = func(path string) (io.WriteCloser, error) {
+	return os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 }

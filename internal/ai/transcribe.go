@@ -78,6 +78,7 @@ type UnavailableTranscriber struct {
 	Message string
 }
 
+// Transcribe always fails with the configured (or default) explanation.
 func (u UnavailableTranscriber) Transcribe(context.Context, string, io.Reader) (string, error) {
 	msg := strings.TrimSpace(u.Message)
 	if msg == "" {

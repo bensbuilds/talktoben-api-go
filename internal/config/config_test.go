@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"log/slog"
+	"strings"
+	"testing"
+)
 
 func TestFromEnvDefaultsToStubWithoutKey(t *testing.T) {
 	t.Setenv("ADDR", "")
@@ -90,5 +94,100 @@ func TestFromEnvRejectsWildcardOrigin(t *testing.T) {
 	_, err := FromEnv()
 	if err == nil {
 		t.Fatal("FromEnv() succeeded, want an error for a wildcard origin")
+	}
+}
+
+// clearEnv resets every variable FromEnv reads so each test starts clean.
+func clearEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{
+		"ADDR", "PORT", "CORS_ALLOWED_ORIGIN", "LOG_LEVEL", "LOG_FORMAT", "CHAT_PROVIDER",
+		"OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_MAX_OUTPUT_TOKENS", "ASK_BEN_LOG_PATH",
+		"ASK_BEN_WEBHOOK_URL", "CHAT_QUESTION_LOG_PATH", "CONTENT_S3_BUCKET", "CONTENT_DIR",
+		"AWS_REGION", "AWS_DEFAULT_REGION",
+	} {
+		t.Setenv(k, "")
+	}
+}
+
+func TestFromEnvDefaultsAndOverrides(t *testing.T) {
+	clearEnv(t)
+	cfg, err := FromEnv()
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	if cfg.CORSAllowedOrigin != "http://localhost:3000" || cfg.AskBenLogPath != "data/ask-ben.jsonl" ||
+		cfg.ChatQuestionLogPath != "data/chat-questions.jsonl" || cfg.AWSRegion != "us-east-2" ||
+		cfg.LogLevel != slog.LevelInfo || cfg.LogJSON {
+		t.Fatalf("defaults = %+v", cfg)
+	}
+
+	t.Setenv("PORT", "9090")
+	t.Setenv("CORS_ALLOWED_ORIGIN", " https://talktoben.ai ")
+	t.Setenv("LOG_FORMAT", "JSON")
+	t.Setenv("LOG_LEVEL", "debug")
+	t.Setenv("OPENAI_API_KEY", " sk-test ")
+	t.Setenv("OPENAI_MODEL", " custom-model ")
+	t.Setenv("ASK_BEN_LOG_PATH", " /tmp/ask.jsonl ")
+	t.Setenv("ASK_BEN_WEBHOOK_URL", " https://hook.invalid ")
+	t.Setenv("CHAT_QUESTION_LOG_PATH", " /tmp/q.jsonl ")
+	t.Setenv("CONTENT_S3_BUCKET", " bucket ")
+	t.Setenv("CONTENT_DIR", " /content ")
+	t.Setenv("AWS_DEFAULT_REGION", " eu-west-1 ")
+	cfg, err = FromEnv()
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	want := Config{
+		Addr:                ":9090",
+		CORSAllowedOrigin:   "https://talktoben.ai",
+		LogLevel:            slog.LevelDebug,
+		LogJSON:             true,
+		ChatProvider:        ProviderOpenAI,
+		OpenAIAPIKey:        "sk-test",
+		OpenAIModel:         "custom-model",
+		MaxOutputTokens:     700,
+		AskBenLogPath:       "/tmp/ask.jsonl",
+		AskBenWebhookURL:    "https://hook.invalid",
+		ChatQuestionLogPath: "/tmp/q.jsonl",
+		ContentS3Bucket:     "bucket",
+		ContentDir:          "/content",
+		AWSRegion:           "eu-west-1",
+	}
+	if cfg != want {
+		t.Fatalf("cfg = %+v\nwant %+v", cfg, want)
+	}
+
+	t.Setenv("AWS_REGION", "ap-south-1")
+	if cfg, _ = FromEnv(); cfg.AWSRegion != "ap-south-1" {
+		t.Fatalf("AWSRegion = %q, want AWS_REGION to win", cfg.AWSRegion)
+	}
+}
+
+func TestFromEnvErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"wildcard origin", map[string]string{"CORS_ALLOWED_ORIGIN": "*"}, "explicit origin"},
+		{"bad provider", map[string]string{"CHAT_PROVIDER": "nope"}, "CHAT_PROVIDER must be"},
+		{"openai without key", map[string]string{"CHAT_PROVIDER": "OpenAI"}, "OPENAI_API_KEY is required"},
+		{"tokens not a number", map[string]string{"OPENAI_MAX_OUTPUT_TOKENS": "abc"}, "OPENAI_MAX_OUTPUT_TOKENS"},
+		{"tokens too low", map[string]string{"OPENAI_MAX_OUTPUT_TOKENS": "63"}, "between 64 and 4096"},
+		{"tokens too high", map[string]string{"OPENAI_MAX_OUTPUT_TOKENS": "4097"}, "between 64 and 4096"},
+		{"bad log level", map[string]string{"LOG_LEVEL": "loud"}, "LOG_LEVEL"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			_, err := FromEnv()
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("FromEnv() error = %v, want containing %q", err, tt.want)
+			}
+		})
 	}
 }

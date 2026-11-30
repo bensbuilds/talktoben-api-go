@@ -191,9 +191,12 @@ func (s *Server) recover(next http.Handler) http.Handler {
 	})
 }
 
+// randRead fills b with random bytes. Tests replace it to exercise failure.
+var randRead = rand.Read
+
 func newRequestID() string {
 	var buf [8]byte
-	if _, err := rand.Read(buf[:]); err != nil {
+	if _, err := randRead(buf[:]); err != nil {
 		return "unknown"
 	}
 	return hex.EncodeToString(buf[:])

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -68,7 +69,7 @@ func (s *Store) Save(ctx context.Context, entry Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	f, err := os.OpenFile(s.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := openAppend(s.path)
 	if err != nil {
 		return fmt.Errorf("open askben log: %w", err)
 	}
@@ -124,4 +125,9 @@ func (s *Store) postWebhook(ctx context.Context, entry Entry) error {
 		return fmt.Errorf("status %d", res.StatusCode)
 	}
 	return nil
+}
+
+// openAppend opens the JSONL log for appending. Tests replace it to inject write failures.
+var openAppend = func(path string) (io.WriteCloser, error) {
+	return os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 }

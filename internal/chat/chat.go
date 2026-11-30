@@ -23,8 +23,11 @@ const (
 // Role identifies who wrote a message.
 type Role string
 
+// Message roles accepted in a chat transcript.
 const (
-	RoleUser      Role = "user"
+	// RoleUser marks a visitor message.
+	RoleUser Role = "user"
+	// RoleAssistant marks a prior assistant reply.
 	RoleAssistant Role = "assistant"
 )
 

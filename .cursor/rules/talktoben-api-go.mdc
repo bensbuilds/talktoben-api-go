@@ -10,5 +10,6 @@ alwaysApply: true
 - Reject `CORS_ALLOWED_ORIGIN=*`. Keep a single explicit origin.
 - Chat streams SSE (`token` / `done` / `error`). Do not store full transcripts server-side.
 - Secrets: OpenAI via env / Secrets Manager only — never commit `.env`.
-- Before finishing Go changes: `gofmt`, `go vet`, prefer `make lint` / CI golangci-lint, then `go test ./...` with content available.
+- Before finishing Go changes: `gofmt`, `go vet`, prefer `make lint` / CI golangci-lint, then `go test ./internal/...` with coverage and content available.
+- Quality: 100% statement coverage of `./internal/...` (exclude `cmd` mains); godoc on exports; no lint smells.
 - Module path is still `talktoben.ai/services/api` (historical). Do not rename casually without updating all imports.

@@ -1,13 +1,30 @@
 package profile
 
 import (
-	"os"
-	"path/filepath"
+	"encoding/json"
+	"strings"
 	"testing"
 )
 
-func TestLoadProfileFromKnowledgeRepo(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(knowledgeRoot(t), "profile.json"))
+func validProfile() Profile {
+	return Profile{
+		Name:           "Benjamin",
+		DisplayName:    "Ben",
+		Headline:       "Engineer",
+		Location:       "Somewhere",
+		Summary:        "Summary",
+		PhotoURL:       "/images/portrait.jpg",
+		Disclosure:     "This is an AI.",
+		FocusAreas:     []FocusArea{{Title: "Experience", Detail: "Detail"}},
+		Skills:         []string{"Go"},
+		Starters:       []string{"Hi?"},
+		OpeningMessage: "Hello",
+		Links:          Links{Email: "ben@example.invalid"},
+	}
+}
+
+func TestParseValidProfile(t *testing.T) {
+	raw, err := json.Marshal(validProfile())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -15,41 +32,60 @@ func TestLoadProfileFromKnowledgeRepo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse() error = %v", err)
 	}
-	if doc.Placeholder {
-		t.Fatal("profile should not be marked placeholder after career facts are loaded")
-	}
-	if doc.Name != "Benjamin" {
-		t.Fatalf("Name = %q, want Benjamin", doc.Name)
-	}
-	if doc.Headline != "Senior Software Engineer" {
-		t.Fatalf("Headline = %q, want Senior Software Engineer", doc.Headline)
-	}
-	if doc.PhotoURL == "" {
-		t.Fatal("PhotoURL should be set from whoisben.dev")
-	}
-	if doc.Links.Email == "" || doc.Links.LinkedIn == "" || doc.Links.GitHub == "" || doc.Links.Phone == "" {
-		t.Fatal("contact links should be set from whoisben.dev")
+	if doc.Name != "Benjamin" || doc.Links.Email != "ben@example.invalid" {
+		t.Fatalf("Parse() = %#v", doc)
 	}
 }
 
-func knowledgeRoot(t *testing.T) string {
-	t.Helper()
-	if dir := os.Getenv("CONTENT_DIR"); dir != "" {
-		return dir
+func TestParseRejectsInvalidJSON(t *testing.T) {
+	if _, err := Parse([]byte(`{`)); err == nil {
+		t.Fatal("Parse() succeeded, want JSON error")
 	}
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	repoRoot := filepath.Clean(filepath.Join(wd, "..", "..", ".."))
-	sibling := filepath.Join(filepath.Dir(repoRoot), "talktoben-knowledge")
-	if _, err := os.Stat(filepath.Join(sibling, "profile.json")); err == nil {
-		return sibling
-	}
-	t.Fatal("set CONTENT_DIR or clone bensbuilds/talktoben-knowledge next to talktoben.ai")
-	return ""
 }
 
+func TestValidateErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(*Profile)
+		want   string
+	}{
+		{"name", func(p *Profile) { p.Name = " " }, "name is empty"},
+		{"displayName", func(p *Profile) { p.DisplayName = "" }, "displayName is empty"},
+		{"headline", func(p *Profile) { p.Headline = "" }, "headline is empty"},
+		{"location", func(p *Profile) { p.Location = "" }, "location is empty"},
+		{"summary", func(p *Profile) { p.Summary = "" }, "summary is empty"},
+		{"photoUrl", func(p *Profile) { p.PhotoURL = "" }, "photoUrl is empty"},
+		{"disclosure", func(p *Profile) { p.Disclosure = "" }, "disclosure is empty"},
+		{"no focus areas", func(p *Profile) { p.FocusAreas = nil }, "no focus areas"},
+		{"incomplete title", func(p *Profile) { p.FocusAreas = []FocusArea{{Title: "", Detail: "d"}} }, "focus area 0 is incomplete"},
+		{"incomplete detail", func(p *Profile) { p.FocusAreas = []FocusArea{{Title: "t", Detail: " "}} }, "focus area 0 is incomplete"},
+		{"no skills", func(p *Profile) { p.Skills = nil }, "no skills"},
+		{"empty skill", func(p *Profile) { p.Skills = []string{"Go", " "} }, "skill 1 is empty"},
+		{"openingMessage", func(p *Profile) { p.OpeningMessage = "" }, "openingMessage is empty"},
+		{"empty starter", func(p *Profile) { p.Starters = []string{""} }, "starter 0 is empty"},
+		{"placeholder text", func(p *Profile) { p.Summary = "[Placeholder] x" }, "still contains placeholder"},
+		{"placeholder in link", func(p *Profile) { p.Links.Website = "[Placeholder]" }, "still contains placeholder"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := validProfile()
+			tt.mutate(&p)
+			err := p.Validate()
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("Validate() error = %v, want containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidateAllowsPlaceholderWhenMarked(t *testing.T) {
+	p := validProfile()
+	p.Placeholder = true
+	p.Summary = "[Placeholder] summary"
+	if err := p.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
 func TestParseRejectsFinalProfileThatStillHasPlaceholders(t *testing.T) {
 	raw := []byte(`{
 		"name": "Benjamin",

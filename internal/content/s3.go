@@ -16,12 +16,26 @@ import (
 	"talktoben.ai/services/api/internal/profile"
 )
 
-func loadS3(ctx context.Context, bucket, region string) (Bundle, error) {
+// s3API is the slice of the S3 client this package uses, so tests can fake it.
+type s3API interface {
+	GetObject(ctx context.Context, in *s3.GetObjectInput, optFns ...func(*s3.Options)) (*s3.GetObjectOutput, error)
+	ListObjectsV2(ctx context.Context, in *s3.ListObjectsV2Input, optFns ...func(*s3.Options)) (*s3.ListObjectsV2Output, error)
+}
+
+// newS3Client builds the real S3 client. Tests replace it with a fake.
+var newS3Client = func(ctx context.Context, region string) (s3API, error) {
 	cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(strings.TrimSpace(region)))
 	if err != nil {
-		return Bundle{}, fmt.Errorf("aws config: %w", err)
+		return nil, fmt.Errorf("aws config: %w", err)
 	}
-	client := s3.NewFromConfig(cfg)
+	return s3.NewFromConfig(cfg), nil
+}
+
+func loadS3(ctx context.Context, bucket, region string) (Bundle, error) {
+	client, err := newS3Client(ctx, region)
+	if err != nil {
+		return Bundle{}, err
+	}
 
 	profileRaw, err := getObject(ctx, client, bucket, "profile.json")
 	if err != nil {
@@ -75,7 +89,7 @@ func loadS3(ctx context.Context, bucket, region string) (Bundle, error) {
 	return Bundle{Profile: doc, Knowledge: bundle, Audiences: catalog}, nil
 }
 
-func getObject(ctx context.Context, client *s3.Client, bucket, key string) ([]byte, error) {
+func getObject(ctx context.Context, client s3API, bucket, key string) ([]byte, error) {
 	out, err := client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(bucket),
 		Key:    aws.String(key),
@@ -91,7 +105,7 @@ func getObject(ctx context.Context, client *s3.Client, bucket, key string) ([]by
 	return raw, nil
 }
 
-func listKeys(ctx context.Context, client *s3.Client, bucket, prefix string) ([]string, error) {
+func listKeys(ctx context.Context, client s3API, bucket, prefix string) ([]string, error) {
 	var keys []string
 	paginator := s3.NewListObjectsV2Paginator(client, &s3.ListObjectsV2Input{
 		Bucket: aws.String(bucket),

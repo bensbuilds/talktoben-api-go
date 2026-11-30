@@ -1,14 +1,30 @@
 package knowledge
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
-func TestLoadIncludesOrderedDocuments(t *testing.T) {
-	bundle, err := LoadFS(os.DirFS(filepath.Join(knowledgeRoot(t), "knowledge")))
+// fixtureFiles returns synthetic notes for every ordered document.
+func fixtureFiles() map[string]string {
+	files := make(map[string]string, len(ordered))
+	for _, name := range ordered {
+		files[name] = "Fixture content for " + name + "\n"
+	}
+	return files
+}
+
+func fixtureFS() fstest.MapFS {
+	fsys := fstest.MapFS{}
+	for name, body := range fixtureFiles() {
+		fsys[name] = &fstest.MapFile{Data: []byte(body)}
+	}
+	return fsys
+}
+
+func TestLoadFSIncludesOrderedDocuments(t *testing.T) {
+	bundle, err := LoadFS(fixtureFS())
 	if err != nil {
 		t.Fatalf("LoadFS() error = %v", err)
 	}
@@ -19,25 +35,54 @@ func TestLoadIncludesOrderedDocuments(t *testing.T) {
 		if bundle.Documents[i].Name != name {
 			t.Fatalf("Documents[%d].Name = %q, want %q", i, bundle.Documents[i].Name, name)
 		}
+		if strings.HasSuffix(bundle.Documents[i].Content, "\n") {
+			t.Fatalf("Documents[%d] content not trimmed", i)
+		}
 	}
 }
 
-func TestSystemPromptContainsRulesAndCareerFacts(t *testing.T) {
-	bundle, err := LoadFS(os.DirFS(filepath.Join(knowledgeRoot(t), "knowledge")))
+func TestLoadFSMissingFile(t *testing.T) {
+	fsys := fixtureFS()
+	delete(fsys, "skills.md")
+	_, err := LoadFS(fsys)
+	if err == nil || !strings.Contains(err.Error(), "skills.md") {
+		t.Fatalf("LoadFS() error = %v, want mention of skills.md", err)
+	}
+}
+
+func TestLoadMapErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		mutate  func(map[string]string)
+		wantErr string
+	}{
+		{"missing", func(m map[string]string) { delete(m, "persona.md") }, "persona.md is missing"},
+		{"empty", func(m map[string]string) { m["summary.md"] = " \n\t" }, "summary.md is empty"},
+		{"unexpected", func(m map[string]string) { m["extra.md"] = "x" }, "unexpected knowledge file extra.md"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			files := fixtureFiles()
+			tt.mutate(files)
+			_, err := LoadMap(files)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("LoadMap() error = %v, want containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestSystemPromptContainsRulesAndDocuments(t *testing.T) {
+	bundle, err := LoadMap(fixtureFiles())
 	if err != nil {
-		t.Fatalf("LoadFS() error = %v", err)
+		t.Fatalf("LoadMap() error = %v", err)
 	}
 	prompt := bundle.SystemPrompt()
-	for _, need := range []string{
-		"AI representation",
-		"Never invent employers",
-		"employment.md",
-		"EarnIn",
-		"TalkToBen",
-		"site.md",
-		"/files/Benjamin_Gregg_Resume.pdf",
-		"greggbj@gmail.com",
-	} {
+	needles := []string{"AI representation", "Never invent employers", "# Approved public knowledge"}
+	for _, name := range ordered {
+		needles = append(needles, "## "+name, "Fixture content for "+name)
+	}
+	for _, need := range needles {
 		if !strings.Contains(prompt, need) {
 			t.Fatalf("system prompt missing %q", need)
 		}
@@ -45,22 +90,4 @@ func TestSystemPromptContainsRulesAndCareerFacts(t *testing.T) {
 	if strings.Contains(prompt, "[Placeholder]") {
 		t.Fatal("system prompt still contains placeholder copy")
 	}
-}
-
-func knowledgeRoot(t *testing.T) string {
-	t.Helper()
-	if dir := os.Getenv("CONTENT_DIR"); dir != "" {
-		return dir
-	}
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	repoRoot := filepath.Clean(filepath.Join(wd, "..", "..", ".."))
-	sibling := filepath.Join(filepath.Dir(repoRoot), "talktoben-knowledge")
-	if _, err := os.Stat(filepath.Join(sibling, "profile.json")); err == nil {
-		return sibling
-	}
-	t.Fatal("set CONTENT_DIR or clone bensbuilds/talktoben-knowledge next to talktoben.ai")
-	return ""
 }

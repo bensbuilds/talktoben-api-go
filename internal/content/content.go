@@ -48,9 +48,14 @@ func Load(ctx context.Context, bucket, region, contentDir string) (Bundle, error
 	return b, nil
 }
 
+// absPath resolves a directory to an absolute path. Tests replace it to
+// exercise the failure branch, which filepath.Abs only hits when the working
+// directory is unavailable.
+var absPath = filepath.Abs
+
 // LoadDir reads profile.json, knowledge/*.md, and audiences/*.json from dir.
 func LoadDir(dir string) (Bundle, error) {
-	root, err := filepath.Abs(dir)
+	root, err := absPath(dir)
 	if err != nil {
 		return Bundle{}, fmt.Errorf("content dir: %w", err)
 	}
