@@ -1,9 +1,12 @@
 # Deploy TalkToBen API (Go)
 
-| Piece | Host | Notes |
+| Piece | Host | Public URL |
 | --- | --- | --- |
-| This repo | Amazon ECS Express Mode | ECR `talktoben-api` |
-| UI | [`talktoben.ai`](https://github.com/bensbuilds/talktoben.ai) | ECR `talktoben-web` |
+| This repo | Amazon ECS Express Mode | `https://api.talktoben.ai` |
+| UI | [`talktoben.ai`](https://github.com/bensbuilds/talktoben.ai) | `https://talktoben.ai` |
+
+Express fallback while DNS cutover completes:  
+`https://ta-6963d15ec9a74f99817cc152ca13b4b9.ecs.us-east-2.on.aws`
 
 ## Build
 
@@ -16,7 +19,7 @@ docker build -t talktoben-api .
 | Env / secret | Value |
 | --- | --- |
 | `PORT` | `8080` |
-| `CORS_ALLOWED_ORIGIN` | Exact site origin (ECS web URL or `https://talktoben.ai`) |
+| `CORS_ALLOWED_ORIGIN` | `https://talktoben.ai` (exact origin; `*` rejected). Until cutover, the Express web URL. |
 | `CHAT_PROVIDER` | `openai` |
 | `LOG_FORMAT` | `json` |
 | `OPENAI_API_KEY` | Secrets Manager `talktoben/openai` → JSON key `OPENAI_API_KEY` |
@@ -28,5 +31,7 @@ Task role `talktoben-api-task-role` needs `s3:GetObject` / `s3:ListBucket` on th
 Private content: [`bensbuilds/talktoben-knowledge`](https://github.com/bensbuilds/talktoben-knowledge) → S3 via Actions.
 
 Health check: `GET /health`.
+
+Custom domain: Route 53 + ACM on the shared Express ALB (host header `api.talktoben.ai`). See the UI [`docs/deploy.md`](https://github.com/bensbuilds/talktoben.ai/blob/main/docs/deploy.md) cutover checklist.
 
 GitHub Actions OIDC role: `arn:aws:iam::513594860898:role/talktoben-github-actions-ecr`.

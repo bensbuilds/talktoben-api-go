@@ -36,17 +36,18 @@ curl.exe "http://localhost:8080/api/profile?for=example"
 
 ## Tests / lint
 
-CI runs `gofmt`, `go vet`, `golangci-lint`, then tests (fixtures from S3). Locally:
+CI runs `gofmt`, `go vet`, `golangci-lint`, then tests. Locally (synthetic fixtures; `CONTENT_DIR` optional):
 
 ```powershell
 gofmt -l .
 go vet ./...
 # make lint   # golangci-lint
-$env:CONTENT_DIR = "C:\Repos\talktoben-knowledge"
-go test ./...
+$env:CHAT_PROVIDER = "stub"
+go test ./internal/...
+make cover    # ./internal/... statement coverage (target 100%)
 ```
 
-Agent standards: `.cursor/rules/` and `.cursor/skills/talktoben-api-go/`.
+Quality bar: 100% statement coverage of `./internal/...` (exclude `cmd` mains), godoc on exports, golangci-lint clean. See `.cursor/skills/talktoben-api-go/`.
 
 ## Configuration
 
