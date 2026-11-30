@@ -97,7 +97,7 @@ type opts struct {
 func newServer(t *testing.T, o opts) *Server {
 	t.Helper()
 	bundle := content.LoadForTest(t)
-	var logs io.Writer = io.Discard
+	logs := io.Discard
 	if o.logs != nil {
 		logs = o.logs
 	}
