@@ -77,10 +77,14 @@ jobs:
             ]
           }
           EOF
+          # Account Fargate on-demand quota is 4 vCPU; web+python+api at 1 vCPU
+          # each leave no headroom for a canary. Use 0.5 vCPU so old+new can place.
           aws ecs update-express-gateway-service \
             --service-arn "$SERVICE_ARN" \
             --primary-container file:///tmp/go-container.json \
             --network-configuration "securityGroups=${{ env.EXPRESS_SECURITY_GROUP }},subnets=${{ env.EXPRESS_SUBNETS }}" \
+            --cpu 512 \
+            --memory 1024 \
             --query "service.targetConfiguration.primaryContainer.image" \
             --output text
 
