@@ -9,6 +9,11 @@ permissions:
   id-token: write
   contents: read
 
+# One Express rollout at a time for this service.
+concurrency:
+  group: express-rollout-talktoben-api
+  cancel-in-progress: false
+
 env:
   AWS_REGION: us-east-2
   ECR_REPOSITORY: talktoben-api
@@ -77,8 +82,7 @@ jobs:
             ]
           }
           EOF
-          # Account Fargate on-demand quota is 4 vCPU; web+python+api at 1 vCPU
-          # each leave no headroom for a canary. Use 0.5 vCPU so old+new can place.
+          # 0.5 vCPU keeps old+new canary tasks under the 4 vCPU Fargate quota.
           aws ecs update-express-gateway-service \
             --service-arn "$SERVICE_ARN" \
             --primary-container file:///tmp/go-container.json \
