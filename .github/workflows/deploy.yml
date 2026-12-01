@@ -82,13 +82,13 @@ jobs:
             ]
           }
           EOF
-          # 0.5 vCPU keeps old+new canary tasks under the 4 vCPU Fargate quota.
+          # 0.25 vCPU: the API is almost idle, and small tasks keep canaries well under the 4 vCPU quota.
           aws ecs update-express-gateway-service \
             --service-arn "$SERVICE_ARN" \
             --primary-container file:///tmp/go-container.json \
             --network-configuration "securityGroups=${{ env.EXPRESS_SECURITY_GROUP }},subnets=${{ env.EXPRESS_SUBNETS }}" \
-            --cpu 512 \
-            --memory 1024 \
+            --cpu 256 \
+            --memory 512 \
             --query "service.targetConfiguration.primaryContainer.image" \
             --output text
 
