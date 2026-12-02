@@ -59,6 +59,7 @@ Quality bar: 100% statement coverage of `./internal/...` (exclude `cmd` mains), 
 | `OPENAI_API_KEY` | | Required for OpenAI provider |
 | `CONTENT_DIR` | | Local knowledge root (profile.json, knowledge/, audiences/) |
 | `CONTENT_S3_BUCKET` | | Production content bucket |
+| `CONTENT_POLL_SECONDS` | `60` | How often the API checks the bucket's `manifest.json` for new content (10 to 3600) |
 | `AWS_REGION` | | Required with S3 |
 
 ## Deploy

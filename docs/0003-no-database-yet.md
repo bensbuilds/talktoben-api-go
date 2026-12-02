@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (updated)
+Accepted (partly superseded: the reload consequence by [ADR 0004](0004-runtime-content-reload.md), the transcribe route by [ADR 0007](0007-remove-transcribe-endpoint.md))
 
 ## Context
 
