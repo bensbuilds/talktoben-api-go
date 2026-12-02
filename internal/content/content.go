@@ -83,17 +83,18 @@ func LoadDir(dir string) (Bundle, error) {
 	return Bundle{Profile: doc, Knowledge: bundle, Audiences: catalog}, nil
 }
 
+// defaultContentDir returns the first candidate that contains profile.json, or
+// "" when none does. Candidates are checked in order, so an earlier match wins.
 func defaultContentDir() string {
 	candidates := []string{
 		os.Getenv("CONTENT_DIR"),
-		filepath.Join("..", "..", "..", "talktoben-knowledge"), // from services/api when cwd is module root… unlikely
+		filepath.Join("..", "..", "..", "talktoben-knowledge"),
 		filepath.Join("testdata", "content"),
 	}
-	// Sibling of the talktoben.ai checkout when tests run from services/api.
+	// The relative candidates above already resolve from the working directory.
+	// Only the paths that climb fewer levels are added here.
 	if wd, err := os.Getwd(); err == nil {
 		candidates = append(candidates,
-			filepath.Join(wd, "testdata", "content"),
-			filepath.Join(wd, "..", "..", "..", "talktoben-knowledge"),
 			filepath.Join(wd, "..", "..", "talktoben-knowledge"),
 		)
 		// services/api -> repo root -> sibling
