@@ -10,7 +10,7 @@ description: Standards and workflows for the TalkToBen Go API reference implemen
 1. **Contract lives in `talktoben-openapi`** — vendor `openapi.yaml` here; CI drift-checks against that repo. Python must match.
 2. **Content is external** — `CONTENT_S3_BUCKET` or `CONTENT_DIR` only. Never commit `profile.json` / `knowledge/` / `audiences/`.
 3. **CORS is one origin** — reject `*`.
-4. **No transcript storage** — browser sends history each turn; SSE `token` / `done` / `error`.
+4. **Transcripts stay in the browser** — each turn resends history; SSE `token` / `done` / `error`. The API may append the latest question (`CHAT_QUESTION_LOG_PATH`) and an Ask Ben question plus reply (`ASK_BEN_LOG_PATH`). It does not store the full transcript.
 
 ## Quality bar
 
@@ -37,6 +37,10 @@ profile.json
 knowledge/*.md   # fixed ordered set
 audiences/<id>.json
 ```
+
+## Docs
+
+Update `README.md` in the same change when config, routes, CI, or deploy facts change. The config table includes `ASK_BEN_LOG_PATH`, `ASK_BEN_WEBHOOK_URL`, and `CHAT_QUESTION_LOG_PATH`. The CI blurb includes the Schemathesis contract job, and calls it report-only when that job sets `continue-on-error`. If visitor-facing storage or routes change, also update `talktoben.ai` `components/under-the-hood.tsx` and `talktoben-knowledge` `knowledge/site.md`. Follow `portfolio-docs` for the full map.
 
 ## Related
 

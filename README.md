@@ -36,7 +36,7 @@ curl.exe "http://localhost:8080/api/profile?for=example"
 
 ## Tests / lint
 
-CI runs `gofmt`, `go vet`, `golangci-lint`, then tests. Locally (synthetic fixtures; `CONTENT_DIR` optional):
+CI runs `gofmt`, `go vet`, `golangci-lint`, tests, and a Schemathesis contract job against `openapi.yaml`. Locally (synthetic fixtures; `CONTENT_DIR` optional):
 
 ```powershell
 gofmt -l .
@@ -61,6 +61,9 @@ Quality bar: 100% statement coverage of `./internal/...` (exclude `cmd` mains), 
 | `CONTENT_S3_BUCKET` | | Production content bucket |
 | `CONTENT_POLL_SECONDS` | `60` | How often the API checks the bucket's `manifest.json` for new content (10 to 3600) |
 | `AWS_REGION` | | Required with S3 |
+| `ASK_BEN_LOG_PATH` | `data/ask-ben.jsonl` | JSONL log for "Send this question to the real Ben" (question and reply) |
+| `ASK_BEN_WEBHOOK_URL` | | Optional webhook that receives the same Ask Ben payload |
+| `CHAT_QUESTION_LOG_PATH` | `data/chat-questions.jsonl` | JSONL log of the latest question from each chat turn, not the transcript |
 
 ## Deploy
 
