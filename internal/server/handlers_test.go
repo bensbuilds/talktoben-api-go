@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -71,26 +69,11 @@ func eventsCompleter(events ...chat.StreamEvent) completerFunc {
 	}
 }
 
-type fakeTranscriber struct {
-	text     string
-	err      error
-	filename string
-	audio    string
-}
-
-func (f *fakeTranscriber) Transcribe(_ context.Context, filename string, audio io.Reader) (string, error) {
-	f.filename = filename
-	b, _ := io.ReadAll(audio)
-	f.audio = string(b)
-	return f.text, f.err
-}
-
 type opts struct {
-	completer   chat.Completer
-	transcriber *fakeTranscriber
-	askBen      *askben.Store
-	questions   *qlog.Store
-	logs        io.Writer
+	completer chat.Completer
+	askBen    *askben.Store
+	questions *qlog.Store
+	logs      io.Writer
 }
 
 func newServer(t *testing.T, o opts) *Server {
@@ -100,18 +83,11 @@ func newServer(t *testing.T, o opts) *Server {
 	if o.logs != nil {
 		logs = o.logs
 	}
-	var tr interface {
-		Transcribe(context.Context, string, io.Reader) (string, error)
-	}
-	if o.transcriber != nil {
-		tr = o.transcriber
-	}
 	return New(
 		slog.New(slog.NewTextHandler(logs, nil)),
 		content.NewStore(bundle),
 		"http://localhost:3000",
 		o.completer,
-		tr,
 		o.askBen,
 		o.questions,
 	)
@@ -128,7 +104,7 @@ func postJSON(srv *Server, path, body string) *httptest.ResponseRecorder {
 const oneQuestion = `{"messages":[{"role":"user","content":"Hello there"}]}`
 
 func TestNewDefaults(t *testing.T) {
-	s := New(nil, content.NewStore(content.LoadForTest(t)), "http://x", nil, nil, nil, nil)
+	s := New(nil, content.NewStore(content.LoadForTest(t)), "http://x", nil, nil, nil)
 	if s.log == nil {
 		t.Fatal("log should default to slog.Default")
 	}
@@ -486,94 +462,6 @@ func TestAskBenHandler(t *testing.T) {
 		}
 		if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), "q?") {
 			t.Fatalf("entry not persisted: %q", raw)
-		}
-	})
-}
-
-func multipartBody(t *testing.T, field, filename, data string) (*bytes.Buffer, string) {
-	t.Helper()
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	if field != "" {
-		fw, err := mw.CreateFormFile(field, filename)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = io.WriteString(fw, data)
-	}
-	if err := mw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return &buf, mw.FormDataContentType()
-}
-
-func postMultipart(srv *Server, body io.Reader, contentType string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/api/transcribe", body)
-	req.Header.Set("Content-Type", contentType)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-	return rec
-}
-
-func TestTranscribeHandler(t *testing.T) {
-	t.Run("not configured", func(t *testing.T) {
-		rec := postMultipart(newServer(t, opts{}), strings.NewReader(""), "multipart/form-data; boundary=x")
-		if rec.Code != http.StatusServiceUnavailable {
-			t.Fatalf("status = %d", rec.Code)
-		}
-	})
-
-	t.Run("success", func(t *testing.T) {
-		tr := &fakeTranscriber{text: "hello world"}
-		body, ct := multipartBody(t, "audio", "clip.wav", "RIFF")
-		rec := postMultipart(newServer(t, opts{transcriber: tr}), body, ct)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"text":"hello world"`) {
-			t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
-		}
-		if tr.filename != "clip.wav" || tr.audio != "RIFF" {
-			t.Fatalf("transcriber got %q / %q", tr.filename, tr.audio)
-		}
-	})
-
-	t.Run("missing audio field", func(t *testing.T) {
-		body, ct := multipartBody(t, "other", "x.wav", "data")
-		rec := postMultipart(newServer(t, opts{transcriber: &fakeTranscriber{}}), body, ct)
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `multipart field`) {
-			t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("not multipart", func(t *testing.T) {
-		rec := postMultipart(newServer(t, opts{transcriber: &fakeTranscriber{}}), strings.NewReader("plain"), "text/plain")
-		if rec.Code != http.StatusRequestEntityTooLarge {
-			t.Fatalf("status = %d", rec.Code)
-		}
-	})
-
-	t.Run("too large", func(t *testing.T) {
-		body, ct := multipartBody(t, "audio", "big.webm", strings.Repeat("a", maxAudioBytes+1024))
-		rec := postMultipart(newServer(t, opts{transcriber: &fakeTranscriber{}}), body, ct)
-		if rec.Code != http.StatusRequestEntityTooLarge {
-			t.Fatalf("status = %d", rec.Code)
-		}
-	})
-
-	t.Run("transcriber errors map to public messages", func(t *testing.T) {
-		tests := []struct {
-			err  error
-			want string
-		}{
-			{errors.New("no speech was detected"), "No speech was detected"},
-			{errors.New("OPENAI_API_KEY missing"), "needs OPENAI_API_KEY"},
-			{fmt.Errorf("upstream 500 with secret"), "Could not transcribe"},
-		}
-		for _, tt := range tests {
-			body, ct := multipartBody(t, "audio", "a.webm", "x")
-			rec := postMultipart(newServer(t, opts{transcriber: &fakeTranscriber{err: tt.err}}), body, ct)
-			if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), tt.want) ||
-				strings.Contains(rec.Body.String(), "secret") {
-				t.Errorf("err=%v: status=%d body=%s", tt.err, rec.Code, rec.Body.String())
-			}
 		}
 	})
 }

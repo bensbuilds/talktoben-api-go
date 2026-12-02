@@ -28,7 +28,6 @@ func testServer(t *testing.T) *Server {
 		chat.StubCompleter{Delay: time.Millisecond},
 		nil,
 		nil,
-		nil,
 	)
 }
 
@@ -256,7 +255,6 @@ func TestAskBenRecordsJSONL(t *testing.T) {
 		contentStore,
 		"http://localhost:3000",
 		chat.StubCompleter{Delay: time.Millisecond},
-		nil,
 		store,
 		nil,
 	)

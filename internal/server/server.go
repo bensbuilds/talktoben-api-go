@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"time"
 
-	"talktoben.ai/services/api/internal/ai"
 	"talktoben.ai/services/api/internal/askben"
 	"talktoben.ai/services/api/internal/chat"
 	"talktoben.ai/services/api/internal/content"
@@ -22,20 +21,18 @@ const requestTimeout = 5 * time.Second
 
 // Server serves the public API.
 type Server struct {
-	log         *slog.Logger
-	content     *content.Store
-	completer   chat.Completer
-	transcriber ai.Transcriber
-	askBen      *askben.Store
-	questions   *qlog.Store
-	corsOrigin  string
+	log        *slog.Logger
+	content    *content.Store
+	completer  chat.Completer
+	askBen     *askben.Store
+	questions  *qlog.Store
+	corsOrigin string
 }
 
 // New builds a server. log may be nil, in which case slog.Default is used.
 // store supplies the profile and audience overlays. It is read on every
 // request, so a reload takes effect without a restart.
 // completer may be nil, in which case the stub is used.
-// transcriber may be nil, in which case POST /api/transcribe returns 503.
 // askBen may be nil, in which case POST /api/ask-ben returns 503.
 // questions may be nil, in which case chat questions are not logged.
 func New(
@@ -43,7 +40,6 @@ func New(
 	store *content.Store,
 	corsOrigin string,
 	completer chat.Completer,
-	transcriber ai.Transcriber,
 	askBen *askben.Store,
 	questions *qlog.Store,
 ) *Server {
@@ -54,20 +50,18 @@ func New(
 		completer = chat.StubCompleter{}
 	}
 	return &Server{
-		log:         log,
-		content:     store,
-		completer:   completer,
-		transcriber: transcriber,
-		askBen:      askBen,
-		questions:   questions,
-		corsOrigin:  corsOrigin,
+		log:        log,
+		content:    store,
+		completer:  completer,
+		askBen:     askBen,
+		questions:  questions,
+		corsOrigin: corsOrigin,
 	}
 }
 
 // Handler is the fully wrapped HTTP handler.
 //
-// Short JSON routes sit behind TimeoutHandler. POST /api/chat and
-// POST /api/transcribe are mounted outside that timeout so slower
+// Short JSON routes sit behind TimeoutHandler. POST /api/chat is mounted outside that timeout so slower
 // model calls can finish.
 func (s *Server) Handler() http.Handler {
 	short := http.NewServeMux()
@@ -78,7 +72,6 @@ func (s *Server) Handler() http.Handler {
 
 	root := http.NewServeMux()
 	root.Handle("/api/chat", allowMethod(http.MethodPost, s.chatHandler))
-	root.Handle("/api/transcribe", allowMethod(http.MethodPost, s.transcribeHandler))
 	root.Handle("/", http.TimeoutHandler(short, requestTimeout, "{\"error\":\"timeout\"}\n"))
 
 	var handler http.Handler = root

@@ -44,7 +44,6 @@ func main() {
 		logger.Error("chat provider", "err", err)
 		os.Exit(1)
 	}
-	transcriber := newTranscriber(cfg)
 	askBen, err := askben.NewStore(cfg.AskBenLogPath, cfg.AskBenWebhookURL)
 	if err != nil {
 		logger.Error("ask ben store", "err", err)
@@ -62,12 +61,11 @@ func main() {
 		"content_source", bundle.Source,
 		"content_revision", bundle.Revision,
 		"audiences", bundle.Audiences.Len(),
-		"transcribe", transcriber != nil,
 		"ask_ben_log", askBen.Path(),
 		"ask_ben_webhook", cfg.AskBenWebhookURL != "",
 		"chat_question_log", questions.Path(),
 	)
-	if err := serve(logger, cfg, store, completer, transcriber, askBen, questions); err != nil {
+	if err := serve(logger, cfg, store, completer, askBen, questions); err != nil {
 		logger.Error("server", "err", err)
 		os.Exit(1)
 	}
@@ -106,22 +104,11 @@ func contentSource(store *content.Store) ai.ContentSource {
 	}
 }
 
-func newTranscriber(cfg config.Config) ai.Transcriber {
-	t, err := ai.NewOpenAITranscriber(cfg.OpenAIAPIKey)
-	if err != nil {
-		// No usable key means transcription stays off. That is the normal
-		// local setup, so there is nothing to log.
-		return nil
-	}
-	return t
-}
-
 func serve(
 	logger *slog.Logger,
 	cfg config.Config,
 	store *content.Store,
 	completer chat.Completer,
-	transcriber ai.Transcriber,
 	askBen *askben.Store,
 	questions *qlog.Store,
 ) error {
@@ -147,7 +134,7 @@ func serve(
 
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(logger, store, cfg.CORSAllowedOrigin, completer, transcriber, askBen, questions).Handler(),
+		Handler:           server.New(logger, store, cfg.CORSAllowedOrigin, completer, askBen, questions).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		// ReadTimeout bounds how long the server waits for the request
 		// itself. It does not cut off the response. WriteTimeout stays
