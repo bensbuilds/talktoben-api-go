@@ -63,7 +63,7 @@ func (f *fakeStream) Close() error { return nil }
 func newTestCompleter(s *fakeStream) *OpenAICompleter {
 	return &OpenAICompleter{
 		model:           "gpt-4.1-mini",
-		systemPrompt:    "Stay grounded.",
+		source:          fixedSource("Stay grounded.", audience.Catalog{}),
 		maxOutputTokens: 128,
 		stream:          func(context.Context, openai.ChatCompletionNewParams) chatStream { return s },
 	}
@@ -87,7 +87,7 @@ func collect(ch <-chan chat.StreamEvent) (tokens string, done bool, errs []error
 var userHi = []chat.Message{{Role: chat.RoleUser, Content: "Hi"}}
 
 func TestNewOpenAIValidation(t *testing.T) {
-	valid := OpenAIConfig{APIKey: " k ", Model: "m", SystemPrompt: "p", MaxOutputTokens: 10}
+	valid := OpenAIConfig{APIKey: " k ", Model: "m", Source: fixedSource("p", audience.Catalog{}), MaxOutputTokens: 10}
 	tests := []struct {
 		name   string
 		mutate func(*OpenAIConfig)
@@ -95,7 +95,8 @@ func TestNewOpenAIValidation(t *testing.T) {
 	}{
 		{"key", func(c *OpenAIConfig) { c.APIKey = " " }, "OPENAI_API_KEY"},
 		{"model", func(c *OpenAIConfig) { c.Model = "" }, "OPENAI_MODEL"},
-		{"prompt", func(c *OpenAIConfig) { c.SystemPrompt = "" }, "system prompt"},
+		{"prompt", func(c *OpenAIConfig) { c.Source = fixedSource("", audience.Catalog{}) }, "system prompt"},
+		{"source", func(c *OpenAIConfig) { c.Source = nil }, "content source"},
 		{"tokens", func(c *OpenAIConfig) { c.MaxOutputTokens = 0 }, "max output tokens"},
 	}
 	for _, tt := range tests {
@@ -120,7 +121,7 @@ func TestNewOpenAIValidation(t *testing.T) {
 func TestParamsBuildsSystemAndAlternatingMessages(t *testing.T) {
 	c := &OpenAICompleter{
 		model:           "gpt-4.1-mini",
-		systemPrompt:    "Stay grounded.",
+		source:          fixedSource("Stay grounded.", audience.Catalog{}),
 		maxOutputTokens: 256,
 	}
 	params, err := c.params([]chat.Message{
@@ -148,7 +149,7 @@ func TestParamsAudienceAndRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &OpenAICompleter{model: "m", systemPrompt: "base", maxOutputTokens: 1, audiences: catalog}
+	c := &OpenAICompleter{model: "m", source: fixedSource("base", catalog), maxOutputTokens: 1}
 
 	system := func(p openai.ChatCompletionNewParams) string {
 		return p.Messages[0].OfSystem.Content.OfString.Value
@@ -298,7 +299,7 @@ func fakeOpenAI(t *testing.T, status int, contentType, body string) *httptest.Se
 
 func completerAgainst(t *testing.T, srv *httptest.Server) *OpenAICompleter {
 	t.Helper()
-	c, err := NewOpenAI(OpenAIConfig{APIKey: "k", Model: "m", SystemPrompt: "p", MaxOutputTokens: 5})
+	c, err := NewOpenAI(OpenAIConfig{APIKey: "k", Model: "m", Source: fixedSource("p", audience.Catalog{}), MaxOutputTokens: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,4 +336,9 @@ func TestDefaultStreamProviderError(t *testing.T) {
 	if msg := PublicMessage(errs[0]); msg == "" {
 		t.Fatalf("PublicMessage(%v) is empty, want a visitor-safe message", errs[0])
 	}
+}
+
+// fixedSource returns a ContentSource that always serves the same prompt and catalog.
+func fixedSource(prompt string, catalog audience.Catalog) ContentSource {
+	return func() (string, audience.Catalog) { return prompt, catalog }
 }

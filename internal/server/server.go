@@ -12,8 +12,8 @@ import (
 
 	"talktoben.ai/services/api/internal/ai"
 	"talktoben.ai/services/api/internal/askben"
-	"talktoben.ai/services/api/internal/audience"
 	"talktoben.ai/services/api/internal/chat"
+	"talktoben.ai/services/api/internal/content"
 	"talktoben.ai/services/api/internal/profile"
 	"talktoben.ai/services/api/internal/qlog"
 )
@@ -23,8 +23,7 @@ const requestTimeout = 5 * time.Second
 // Server serves the public API.
 type Server struct {
 	log         *slog.Logger
-	profile     profile.Profile
-	audiences   audience.Catalog
+	content     *content.Store
 	completer   chat.Completer
 	transcriber ai.Transcriber
 	askBen      *askben.Store
@@ -33,14 +32,15 @@ type Server struct {
 }
 
 // New builds a server. log may be nil, in which case slog.Default is used.
+// store supplies the profile and audience overlays. It is read on every
+// request, so a reload takes effect without a restart.
 // completer may be nil, in which case the stub is used.
 // transcriber may be nil, in which case POST /api/transcribe returns 503.
 // askBen may be nil, in which case POST /api/ask-ben returns 503.
 // questions may be nil, in which case chat questions are not logged.
 func New(
 	log *slog.Logger,
-	doc profile.Profile,
-	audiences audience.Catalog,
+	store *content.Store,
 	corsOrigin string,
 	completer chat.Completer,
 	transcriber ai.Transcriber,
@@ -55,8 +55,7 @@ func New(
 	}
 	return &Server{
 		log:         log,
-		profile:     doc,
-		audiences:   audiences,
+		content:     store,
 		completer:   completer,
 		transcriber: transcriber,
 		askBen:      askBen,
@@ -100,9 +99,10 @@ func (s *Server) profileHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) profileFor(audienceID string) profile.Profile {
-	doc := s.profile
+	current := s.content.Current()
+	doc := current.Profile
 	doc.Audience = nil
-	a, ok := s.audiences.Lookup(audienceID)
+	a, ok := current.Audiences.Lookup(audienceID)
 	if !ok {
 		return doc
 	}

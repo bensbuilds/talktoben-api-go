@@ -2,6 +2,8 @@ package content
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path"
@@ -10,11 +12,16 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"talktoben.ai/services/api/internal/audience"
 	"talktoben.ai/services/api/internal/knowledge"
 	"talktoben.ai/services/api/internal/profile"
 )
+
+// manifestKey is written last by the knowledge sync. Its revision marks a
+// complete upload, so readers never treat a half-written sync as current.
+const manifestKey = "manifest.json"
 
 // s3API is the slice of the S3 client this package uses, so tests can fake it.
 type s3API interface {
@@ -33,6 +40,17 @@ var newS3Client = func(ctx context.Context, region string) (s3API, error) {
 
 func loadS3(ctx context.Context, bucket, region string) (Bundle, error) {
 	client, err := newS3Client(ctx, region)
+	if err != nil {
+		return Bundle{}, err
+	}
+	return loadS3With(ctx, client, bucket)
+}
+
+// loadS3With reads a full content set. It checks the manifest revision before
+// and after the reads, so a sync that lands mid-load fails and the next poll
+// retries instead of mixing two revisions.
+func loadS3With(ctx context.Context, client s3API, bucket string) (Bundle, error) {
+	before, err := readRevision(ctx, client, bucket)
 	if err != nil {
 		return Bundle{}, err
 	}
@@ -86,7 +104,40 @@ func loadS3(ctx context.Context, bucket, region string) (Bundle, error) {
 		return Bundle{}, err
 	}
 
-	return Bundle{Profile: doc, Knowledge: bundle, Audiences: catalog}, nil
+	after, err := readRevision(ctx, client, bucket)
+	if err != nil {
+		return Bundle{}, err
+	}
+	if after != before {
+		return Bundle{}, fmt.Errorf("content revision changed while loading (%q -> %q); retrying on next check", before, after)
+	}
+
+	return Bundle{Profile: doc, Knowledge: bundle, Audiences: catalog, Revision: before}, nil
+}
+
+// readRevision returns the revision in manifest.json. A missing manifest
+// yields the empty revision, so buckets synced before manifests existed
+// still load.
+func readRevision(ctx context.Context, client s3API, bucket string) (string, error) {
+	raw, err := getObject(ctx, client, bucket, manifestKey)
+	if err != nil {
+		if isNoSuchKey(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	var m struct {
+		Revision string `json:"revision"`
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return "", fmt.Errorf("parse %s: %w", manifestKey, err)
+	}
+	return strings.TrimSpace(m.Revision), nil
+}
+
+func isNoSuchKey(err error) bool {
+	var nsk *types.NoSuchKey
+	return errors.As(err, &nsk) || strings.Contains(err.Error(), "NoSuchKey")
 }
 
 func getObject(ctx context.Context, client s3API, bucket, key string) ([]byte, error) {

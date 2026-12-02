@@ -23,11 +23,15 @@ const openAIRequestTimeout = 60 * time.Second
 type OpenAICompleter struct {
 	client          openai.Client
 	model           string
-	systemPrompt    string
-	audiences       audience.Catalog
+	source          ContentSource
 	maxOutputTokens int64
 	stream          streamFunc
 }
+
+// ContentSource returns the system prompt and audience overlays to use for
+// the next reply. It is called per request, so reloaded content takes
+// effect without a restart.
+type ContentSource func() (systemPrompt string, audiences audience.Catalog)
 
 type streamFunc func(ctx context.Context, params openai.ChatCompletionNewParams) chatStream
 
@@ -42,8 +46,7 @@ type chatStream interface {
 type OpenAIConfig struct {
 	APIKey          string
 	Model           string
-	SystemPrompt    string
-	Audiences       audience.Catalog
+	Source          ContentSource
 	MaxOutputTokens int64
 }
 
@@ -57,8 +60,10 @@ func NewOpenAI(cfg OpenAIConfig) (*OpenAICompleter, error) {
 	if model == "" {
 		return nil, errors.New("OPENAI_MODEL is required")
 	}
-	prompt := strings.TrimSpace(cfg.SystemPrompt)
-	if prompt == "" {
+	if cfg.Source == nil {
+		return nil, errors.New("content source is required")
+	}
+	if prompt, _ := cfg.Source(); strings.TrimSpace(prompt) == "" {
 		return nil, errors.New("system prompt is required")
 	}
 	maxTokens := cfg.MaxOutputTokens
@@ -70,8 +75,7 @@ func NewOpenAI(cfg OpenAIConfig) (*OpenAICompleter, error) {
 	c := &OpenAICompleter{
 		client:          client,
 		model:           model,
-		systemPrompt:    prompt,
-		audiences:       cfg.Audiences,
+		source:          cfg.Source,
 		maxOutputTokens: maxTokens,
 	}
 	c.stream = c.defaultStream
@@ -133,8 +137,8 @@ func (c *OpenAICompleter) Complete(ctx context.Context, messages []chat.Message,
 }
 
 func (c *OpenAICompleter) params(messages []chat.Message, audienceID string) (openai.ChatCompletionNewParams, error) {
-	prompt := c.systemPrompt
-	if a, ok := c.audiences.Lookup(audienceID); ok {
+	prompt, audiences := c.source()
+	if a, ok := audiences.Lookup(audienceID); ok {
 		prompt = audience.WithGuidance(prompt, a)
 	}
 	// Do not set Temperature. gpt-4.1-mini and several newer models reject

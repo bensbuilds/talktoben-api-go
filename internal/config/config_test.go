@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFromEnvDefaultsToStubWithoutKey(t *testing.T) {
@@ -152,6 +153,7 @@ func TestFromEnvDefaultsAndOverrides(t *testing.T) {
 		ChatQuestionLogPath: "/tmp/q.jsonl",
 		ContentS3Bucket:     "bucket",
 		ContentDir:          "/content",
+		ContentPoll:         time.Minute,
 		AWSRegion:           "eu-west-1",
 	}
 	if cfg != want {
@@ -177,6 +179,9 @@ func TestFromEnvErrors(t *testing.T) {
 		{"tokens too low", map[string]string{"OPENAI_MAX_OUTPUT_TOKENS": "63"}, "between 64 and 4096"},
 		{"tokens too high", map[string]string{"OPENAI_MAX_OUTPUT_TOKENS": "4097"}, "between 64 and 4096"},
 		{"bad log level", map[string]string{"LOG_LEVEL": "loud"}, "LOG_LEVEL"},
+		{"poll not a number", map[string]string{"CONTENT_POLL_SECONDS": "soon"}, "CONTENT_POLL_SECONDS"},
+		{"poll too short", map[string]string{"CONTENT_POLL_SECONDS": "5"}, "between 10 and 3600"},
+		{"poll too long", map[string]string{"CONTENT_POLL_SECONDS": "7200"}, "between 10 and 3600"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"talktoben.ai/services/api/internal/askben"
-	"talktoben.ai/services/api/internal/audience"
 	"talktoben.ai/services/api/internal/chat"
 	"talktoben.ai/services/api/internal/content"
 	"talktoben.ai/services/api/internal/qlog"
@@ -109,8 +108,7 @@ func newServer(t *testing.T, o opts) *Server {
 	}
 	return New(
 		slog.New(slog.NewTextHandler(logs, nil)),
-		bundle.Profile,
-		bundle.Audiences,
+		content.NewStore(bundle),
 		"http://localhost:3000",
 		o.completer,
 		tr,
@@ -130,7 +128,7 @@ func postJSON(srv *Server, path, body string) *httptest.ResponseRecorder {
 const oneQuestion = `{"messages":[{"role":"user","content":"Hello there"}]}`
 
 func TestNewDefaults(t *testing.T) {
-	s := New(nil, content.LoadForTest(t).Profile, audience.Catalog{}, "http://x", nil, nil, nil, nil)
+	s := New(nil, content.NewStore(content.LoadForTest(t)), "http://x", nil, nil, nil, nil)
 	if s.log == nil {
 		t.Fatal("log should default to slog.Default")
 	}

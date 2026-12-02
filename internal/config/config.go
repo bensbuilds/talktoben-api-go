@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Provider names for CHAT_PROVIDER.
@@ -34,6 +35,7 @@ type Config struct {
 	ChatQuestionLogPath string
 	ContentS3Bucket     string
 	ContentDir          string
+	ContentPoll         time.Duration
 	AWSRegion           string
 }
 
@@ -90,6 +92,14 @@ func FromEnv() (Config, error) {
 		chatQLog = "data/chat-questions.jsonl"
 	}
 
+	pollSeconds, err := intFromEnv("CONTENT_POLL_SECONDS", 60)
+	if err != nil {
+		return Config{}, err
+	}
+	if pollSeconds < 10 || pollSeconds > 3600 {
+		return Config{}, fmt.Errorf("CONTENT_POLL_SECONDS must be between 10 and 3600")
+	}
+
 	region := strings.TrimSpace(os.Getenv("AWS_REGION"))
 	if region == "" {
 		region = strings.TrimSpace(os.Getenv("AWS_DEFAULT_REGION"))
@@ -112,6 +122,7 @@ func FromEnv() (Config, error) {
 		ChatQuestionLogPath: chatQLog,
 		ContentS3Bucket:     strings.TrimSpace(os.Getenv("CONTENT_S3_BUCKET")),
 		ContentDir:          strings.TrimSpace(os.Getenv("CONTENT_DIR")),
+		ContentPoll:         time.Duration(pollSeconds) * time.Second,
 		AWSRegion:           region,
 	}
 	level := strings.TrimSpace(os.Getenv("LOG_LEVEL"))
