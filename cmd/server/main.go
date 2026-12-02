@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -108,11 +107,10 @@ func contentSource(store *content.Store) ai.ContentSource {
 }
 
 func newTranscriber(cfg config.Config) ai.Transcriber {
-	if strings.TrimSpace(cfg.OpenAIAPIKey) == "" {
-		return nil
-	}
 	t, err := ai.NewOpenAITranscriber(cfg.OpenAIAPIKey)
 	if err != nil {
+		// No usable key means transcription stays off. That is the normal
+		// local setup, so there is nothing to log.
 		return nil
 	}
 	return t
@@ -127,9 +125,9 @@ func serve(
 	askBen *askben.Store,
 	questions *qlog.Store,
 ) error {
-	// Interrupt is Ctrl+C. SIGTERM is what a process manager sends before
-	// it kills the process. Same idea as IHostApplicationLifetime stopping
-	// the generic host.
+	// Interrupt is Ctrl+C in a terminal. SIGTERM is what a process manager
+	// sends before it kills the process. Either one cancels ctx, which starts
+	// a graceful shutdown of the HTTP server and the content watcher.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

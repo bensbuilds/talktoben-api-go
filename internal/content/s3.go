@@ -135,6 +135,9 @@ func readRevision(ctx context.Context, client s3API, bucket string) (string, err
 	return strings.TrimSpace(m.Revision), nil
 }
 
+// isNoSuchKey reports whether err means the object does not exist. The typed
+// check handles the real S3 client. The string match is a fallback for errors
+// that lost their type; the tests rely on it.
 func isNoSuchKey(err error) bool {
 	var nsk *types.NoSuchKey
 	return errors.As(err, &nsk) || strings.Contains(err.Error(), "NoSuchKey")
