@@ -20,6 +20,9 @@ type Bundle struct {
 	Knowledge knowledge.Bundle
 	Audiences audience.Catalog
 	Source    string
+	// Revision is the manifest revision the bundle was read from. Local
+	// directory loads leave it empty.
+	Revision string
 }
 
 // Load reads CONTENT_S3_BUCKET (preferred) or CONTENT_DIR.

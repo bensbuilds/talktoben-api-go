@@ -22,8 +22,6 @@ import (
 	"talktoben.ai/services/api/internal/chat"
 	"talktoben.ai/services/api/internal/config"
 	"talktoben.ai/services/api/internal/content"
-	"talktoben.ai/services/api/internal/knowledge"
-	"talktoben.ai/services/api/internal/profile"
 	"talktoben.ai/services/api/internal/qlog"
 	"talktoben.ai/services/api/internal/server"
 )
@@ -36,12 +34,13 @@ func main() {
 		os.Exit(1)
 	}
 	logger := newLogger(os.Stderr, cfg)
-	store, err := content.Load(context.Background(), cfg.ContentS3Bucket, cfg.AWSRegion, cfg.ContentDir)
+	bundle, err := content.Load(context.Background(), cfg.ContentS3Bucket, cfg.AWSRegion, cfg.ContentDir)
 	if err != nil {
 		logger.Error("load content", "err", err)
 		os.Exit(1)
 	}
-	completer, err := newCompleter(cfg, store.Knowledge, store.Audiences)
+	store := content.NewStore(bundle)
+	completer, err := newCompleter(cfg, store)
 	if err != nil {
 		logger.Error("chat provider", "err", err)
 		os.Exit(1)
@@ -61,14 +60,15 @@ func main() {
 		"provider", cfg.ChatProvider,
 		"model", cfg.OpenAIModel,
 		"max_output_tokens", cfg.MaxOutputTokens,
-		"content_source", store.Source,
-		"audiences", store.Audiences.Len(),
+		"content_source", bundle.Source,
+		"content_revision", bundle.Revision,
+		"audiences", bundle.Audiences.Len(),
 		"transcribe", transcriber != nil,
 		"ask_ben_log", askBen.Path(),
 		"ask_ben_webhook", cfg.AskBenWebhookURL != "",
 		"chat_question_log", questions.Path(),
 	)
-	if err := serve(logger, cfg, store.Profile, store.Audiences, completer, transcriber, askBen, questions); err != nil {
+	if err := serve(logger, cfg, store, completer, transcriber, askBen, questions); err != nil {
 		logger.Error("server", "err", err)
 		os.Exit(1)
 	}
@@ -83,7 +83,7 @@ func newLogger(w io.Writer, cfg config.Config) *slog.Logger {
 	return slog.New(handler)
 }
 
-func newCompleter(cfg config.Config, bundle knowledge.Bundle, audiences audience.Catalog) (chat.Completer, error) {
+func newCompleter(cfg config.Config, store *content.Store) (chat.Completer, error) {
 	switch cfg.ChatProvider {
 	case config.ProviderStub:
 		return chat.StubCompleter{}, nil
@@ -91,12 +91,19 @@ func newCompleter(cfg config.Config, bundle knowledge.Bundle, audiences audience
 		return ai.NewOpenAI(ai.OpenAIConfig{
 			APIKey:          cfg.OpenAIAPIKey,
 			Model:           cfg.OpenAIModel,
-			SystemPrompt:    bundle.SystemPrompt(),
-			Audiences:       audiences,
+			Source:          contentSource(store),
 			MaxOutputTokens: cfg.MaxOutputTokens,
 		})
 	default:
 		return nil, fmt.Errorf("unsupported chat provider %q", cfg.ChatProvider)
+	}
+}
+
+// contentSource adapts the store to the completer's per-request lookup.
+func contentSource(store *content.Store) ai.ContentSource {
+	return func() (string, audience.Catalog) {
+		current := store.Current()
+		return current.Knowledge.SystemPrompt(), current.Audiences
 	}
 }
 
@@ -114,8 +121,7 @@ func newTranscriber(cfg config.Config) ai.Transcriber {
 func serve(
 	logger *slog.Logger,
 	cfg config.Config,
-	doc profile.Profile,
-	audiences audience.Catalog,
+	store *content.Store,
 	completer chat.Completer,
 	transcriber ai.Transcriber,
 	askBen *askben.Store,
@@ -127,9 +133,23 @@ func serve(
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if cfg.ContentS3Bucket != "" {
+		go func() {
+			err := store.Watch(ctx, content.WatchConfig{
+				Bucket:   cfg.ContentS3Bucket,
+				Region:   cfg.AWSRegion,
+				Interval: cfg.ContentPoll,
+				Logger:   logger,
+			})
+			if err != nil {
+				logger.Error("content watch stopped", "err", err)
+			}
+		}()
+	}
+
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(logger, doc, audiences, cfg.CORSAllowedOrigin, completer, transcriber, askBen, questions).Handler(),
+		Handler:           server.New(logger, store, cfg.CORSAllowedOrigin, completer, transcriber, askBen, questions).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		// ReadTimeout bounds how long the server waits for the request
 		// itself. It does not cut off the response. WriteTimeout stays

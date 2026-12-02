@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"talktoben.ai/services/api/internal/askben"
-	"talktoben.ai/services/api/internal/audience"
 	"talktoben.ai/services/api/internal/chat"
 	"talktoben.ai/services/api/internal/content"
 	"talktoben.ai/services/api/internal/profile"
@@ -24,8 +23,7 @@ func testServer(t *testing.T) *Server {
 	store := content.LoadForTest(t)
 	return New(
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
-		store.Profile,
-		store.Audiences,
+		content.NewStore(store),
 		"http://localhost:3000",
 		chat.StubCompleter{Delay: time.Millisecond},
 		nil,
@@ -247,7 +245,7 @@ func TestAskBenUnavailableWithoutStore(t *testing.T) {
 }
 
 func TestAskBenRecordsJSONL(t *testing.T) {
-	doc := content.LoadForTest(t).Profile
+	contentStore := content.NewStore(content.LoadForTest(t))
 	path := filepath.Join(t.TempDir(), "ask-ben.jsonl")
 	store, err := askben.NewStore(path, "")
 	if err != nil {
@@ -255,8 +253,7 @@ func TestAskBenRecordsJSONL(t *testing.T) {
 	}
 	srv := New(
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
-		doc,
-		audience.Catalog{},
+		contentStore,
 		"http://localhost:3000",
 		chat.StubCompleter{Delay: time.Millisecond},
 		nil,
