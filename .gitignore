@@ -16,3 +16,5 @@ testdata/content/
 coverage.out
 *.out
 
+# Schemathesis run cache (local contract runs)
+.schemathesis/
