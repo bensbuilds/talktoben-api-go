@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -108,13 +107,10 @@ func contentSource(store *content.Store) ai.ContentSource {
 }
 
 func newTranscriber(cfg config.Config) ai.Transcriber {
-	if strings.TrimSpace(cfg.OpenAIAPIKey) == "" {
-		return nil
-	}
-	// NewOpenAITranscriber only fails on a blank key, which the check above
-	// rules out, so the error case is unreachable here.
 	t, err := ai.NewOpenAITranscriber(cfg.OpenAIAPIKey)
 	if err != nil {
+		// No usable key means transcription stays off. That is the normal
+		// local setup, so there is nothing to log.
 		return nil
 	}
 	return t
