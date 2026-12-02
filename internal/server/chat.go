@@ -14,13 +14,18 @@ import (
 
 const maxChatBodyBytes = 256 << 10 // 256 KiB
 
+type chatRequestBody struct {
+	Messages []chat.Message `json:"messages"`
+	Audience nonNullString  `json:"audience"`
+}
+
 func (s *Server) chatHandler(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxChatBodyBytes)
 
-	var req chat.Request
+	var body chatRequestBody
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
+	if err := dec.Decode(&body); err != nil {
 		var maxBytes *http.MaxBytesError
 		if errors.As(err, &maxBytes) {
 			writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{Error: "request body is too large"})
@@ -32,6 +37,10 @@ func (s *Server) chatHandler(w http.ResponseWriter, r *http.Request) {
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: "request body must contain a single JSON object"})
 		return
+	}
+	req := chat.Request{
+		Messages: body.Messages,
+		Audience: string(body.Audience),
 	}
 	if err := chat.Validate(req); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: err.Error()})
