@@ -10,9 +10,25 @@ import (
 	"talktoben.ai/services/api/internal/askben"
 )
 
+// nonNullString decodes a JSON string and rejects explicit JSON null.
+// Standard encoding/json silently treats null as "" for string fields.
+type nonNullString string
+
+func (s *nonNullString) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return errors.New("must be a string, not null")
+	}
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*s = nonNullString(v)
+	return nil
+}
+
 type askBenRequest struct {
-	Question string `json:"question"`
-	Reply    string `json:"reply"`
+	Question nonNullString `json:"question"`
+	Reply    nonNullString `json:"reply"`
 }
 
 func (s *Server) askBenHandler(w http.ResponseWriter, r *http.Request) {
@@ -28,7 +44,7 @@ func (s *Server) askBenHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: "request body must be JSON with a question"})
 		return
 	}
-	question := strings.TrimSpace(body.Question)
+	question := strings.TrimSpace(string(body.Question))
 	if question == "" {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is required"})
 		return
@@ -37,7 +53,7 @@ func (s *Server) askBenHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is too long"})
 		return
 	}
-	reply := strings.TrimSpace(body.Reply)
+	reply := strings.TrimSpace(string(body.Reply))
 	if len(reply) > 8000 {
 		reply = reply[:8000]
 	}

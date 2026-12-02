@@ -52,10 +52,7 @@ jobs:
         run: go test ./...
 
   contract:
-    name: Contract (report only)
-    # Go's encoding/json treats JSON null on optional string fields as "".
-    # Remove continue-on-error once we decide whether to reject null in Go or allow it in openapi.yaml.
-    continue-on-error: true
+    name: Contract
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
