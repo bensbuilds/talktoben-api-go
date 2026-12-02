@@ -100,6 +100,8 @@ func defaultContentDir() string {
 		// services/api -> repo root -> sibling
 		repoRoot := filepath.Clean(filepath.Join(wd, "..", ".."))
 		candidates = append(candidates, filepath.Join(filepath.Dir(repoRoot), "talktoben-knowledge"))
+		// Standalone checkout: talktoben-knowledge beside this repo's root.
+		candidates = append(candidates, filepath.Join(wd, "..", "talktoben-knowledge"))
 	}
 	for _, c := range candidates {
 		c = strings.TrimSpace(c)
