@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"talktoben.ai/services/api/internal/askben"
 )
@@ -44,13 +45,14 @@ func (s *Server) askBenHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: "request body must be JSON with a question"})
 		return
 	}
-	question := strings.TrimSpace(string(body.Question))
-	if question == "" {
-		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is required"})
+	rawQuestion := string(body.Question)
+	if utf8.RuneCountInString(rawQuestion) > 4000 {
+		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is too long"})
 		return
 	}
-	if len(question) > 4000 {
-		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is too long"})
+	question := strings.TrimSpace(rawQuestion)
+	if question == "" {
+		writeJSON(w, http.StatusBadRequest, errorBody{Error: "question is required"})
 		return
 	}
 	reply := strings.TrimSpace(string(body.Reply))
