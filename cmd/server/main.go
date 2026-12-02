@@ -111,6 +111,8 @@ func newTranscriber(cfg config.Config) ai.Transcriber {
 	if strings.TrimSpace(cfg.OpenAIAPIKey) == "" {
 		return nil
 	}
+	// NewOpenAITranscriber only fails on a blank key, which the check above
+	// rules out, so the error case is unreachable here.
 	t, err := ai.NewOpenAITranscriber(cfg.OpenAIAPIKey)
 	if err != nil {
 		return nil
@@ -127,9 +129,9 @@ func serve(
 	askBen *askben.Store,
 	questions *qlog.Store,
 ) error {
-	// Interrupt is Ctrl+C. SIGTERM is what a process manager sends before
-	// it kills the process. Same idea as IHostApplicationLifetime stopping
-	// the generic host.
+	// Interrupt is Ctrl+C in a terminal. SIGTERM is what a process manager
+	// sends before it kills the process. Either one cancels ctx, which starts
+	// a graceful shutdown of the HTTP server and the content watcher.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

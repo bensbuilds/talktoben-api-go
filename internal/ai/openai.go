@@ -87,7 +87,11 @@ func (c *OpenAICompleter) defaultStream(ctx context.Context, params openai.ChatC
 }
 
 // Complete sends the grounded transcript to OpenAI and streams tokens.
-func (c *OpenAICompleter) Complete(ctx context.Context, messages []chat.Message, opts chat.CompleteOptions) (<-chan chat.StreamEvent, error) {
+func (c *OpenAICompleter) Complete(
+	ctx context.Context,
+	messages []chat.Message,
+	opts chat.CompleteOptions,
+) (<-chan chat.StreamEvent, error) {
 	params, err := c.params(messages, opts.Audience)
 	if err != nil {
 		return nil, err
