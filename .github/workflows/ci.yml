@@ -50,3 +50,53 @@ jobs:
         env:
           CONTENT_DIR: ${{ github.workspace }}/testdata/content
         run: go test ./...
+
+  contract:
+    name: Contract (report only)
+    # Go's encoding/json treats JSON null on optional string fields as "".
+    # Remove continue-on-error once we decide whether to reject null in Go or allow it in openapi.yaml.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.3"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::513594860898:role/talktoben-github-actions-ecr
+          aws-region: us-east-2
+      - name: Sync knowledge fixtures from S3
+        run: |
+          mkdir -p testdata/content
+          aws s3 cp s3://talktoben-knowledge-513594860898-us-east-2/profile.json testdata/content/profile.json
+          aws s3 sync s3://talktoben-knowledge-513594860898-us-east-2/knowledge/ testdata/content/knowledge/
+          aws s3 sync s3://talktoben-knowledge-513594860898-us-east-2/audiences/ testdata/content/audiences/
+      - name: Build and run Schemathesis against live server
+        env:
+          ADDR: 127.0.0.1:18080
+          CHAT_PROVIDER: stub
+          CONTENT_DIR: ${{ github.workspace }}/testdata/content
+          ASK_BEN_LOG_PATH: /tmp/ask-ben.jsonl
+          CHAT_QUESTION_LOG_PATH: /tmp/chat.jsonl
+        run: |
+          go build -o /tmp/talktoben-api ./cmd/server
+          /tmp/talktoben-api &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:18080/health >/dev/null; then
+              break
+            fi
+            sleep 0.25
+          done
+          uvx --from schemathesis schemathesis run openapi.yaml \
+            --url http://127.0.0.1:18080 \
+            --exclude-checks positive_data_acceptance \
+            --max-examples 20
