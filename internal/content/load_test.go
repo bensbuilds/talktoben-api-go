@@ -145,6 +145,24 @@ func TestDefaultContentDirSiblingCheckout(t *testing.T) {
 	}
 }
 
+func TestDefaultContentDirStandaloneRepoRoot(t *testing.T) {
+	t.Setenv("CONTENT_DIR", "")
+	root := t.TempDir()
+	WriteFixture(t, filepath.Join(root, "talktoben-knowledge"))
+	repo := filepath.Join(root, "talktoben-api-go")
+	if err := os.Mkdir(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(repo)
+	got := defaultContentDir()
+	want := filepath.Join(root, "talktoben-knowledge")
+	gotInfo, errGot := os.Stat(got)
+	wantInfo, errWant := os.Stat(want)
+	if errGot != nil || errWant != nil || !os.SameFile(gotInfo, wantInfo) {
+		t.Fatalf("defaultContentDir() = %q, want %q", got, want)
+	}
+}
+
 func TestDefaultContentDirNone(t *testing.T) {
 	t.Setenv("CONTENT_DIR", "")
 	t.Chdir(t.TempDir())
