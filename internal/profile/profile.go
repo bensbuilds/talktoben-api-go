@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -15,6 +16,15 @@ import (
 type FocusArea struct {
 	Title  string `json:"title"`
 	Detail string `json:"detail"`
+}
+
+// Project is a public site the chat may render as a card.
+// The model never supplies these fields. A reply that contains the URL shows the card.
+type Project struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Summary string `json:"summary"`
 }
 
 // Links are optional public contact destinations.
@@ -50,6 +60,7 @@ type Profile struct {
 	Starters       []string      `json:"starters"`
 	OpeningMessage string        `json:"openingMessage"`
 	Links          Links         `json:"links"`
+	Projects       []Project     `json:"projects,omitempty"`
 	Audience       *AudienceMeta `json:"audience,omitempty"`
 }
 
@@ -110,6 +121,9 @@ func (p Profile) Validate() error {
 	if strings.TrimSpace(p.OpeningMessage) == "" {
 		return errors.New("profile openingMessage is empty")
 	}
+	if err := validateProjects(p.Projects); err != nil {
+		return err
+	}
 	for i, starter := range p.Starters {
 		if strings.TrimSpace(starter) == "" {
 			return fmt.Errorf("profile starter %d is empty", i)
@@ -129,5 +143,44 @@ func (p Profile) text() string {
 	parts = append(parts, p.Skills...)
 	parts = append(parts, p.Starters...)
 	parts = append(parts, p.Links.Email, p.Links.LinkedIn, p.Links.GitHub, p.Links.Phone, p.Links.Website)
+	for _, project := range p.Projects {
+		parts = append(parts, project.ID, project.Name, project.URL, project.Summary)
+	}
 	return strings.Join(parts, "\n")
+}
+
+func validateProjects(projects []Project) error {
+	seenID := make(map[string]struct{}, len(projects))
+	seenURL := make(map[string]struct{}, len(projects))
+	for i, project := range projects {
+		id := strings.TrimSpace(project.ID)
+		name := strings.TrimSpace(project.Name)
+		rawURL := strings.TrimSpace(project.URL)
+		summary := strings.TrimSpace(project.Summary)
+		if id == "" || name == "" || rawURL == "" || summary == "" {
+			return fmt.Errorf("profile project %d is incomplete", i)
+		}
+		if _, ok := seenID[id]; ok {
+			return fmt.Errorf("profile project %d duplicates an id", i)
+		}
+		seenID[id] = struct{}{}
+		canonical, err := canonicalProjectURL(rawURL)
+		if err != nil {
+			return fmt.Errorf("profile project %d url must be https", i)
+		}
+		if _, ok := seenURL[canonical]; ok {
+			return fmt.Errorf("profile project %d duplicates a url", i)
+		}
+		seenURL[canonical] = struct{}{}
+	}
+	return nil
+}
+
+// canonicalProjectURL returns host (with port) plus path, without a trailing slash.
+func canonicalProjectURL(raw string) (string, error) {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil {
+		return "", errors.New("url must be https")
+	}
+	return strings.ToLower(parsed.Host) + strings.TrimRight(parsed.EscapedPath(), "/"), nil
 }
