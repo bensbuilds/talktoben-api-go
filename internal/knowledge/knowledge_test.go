@@ -78,7 +78,7 @@ func TestSystemPromptContainsRulesAndDocuments(t *testing.T) {
 		t.Fatalf("LoadMap() error = %v", err)
 	}
 	prompt := bundle.SystemPrompt()
-	needles := []string{"AI representation", "Never invent employers", "# Approved public knowledge"}
+	needles := []string{"AI representation", "Never invent employers", "# Approved public knowledge", "Leave a blank line before a list"}
 	for _, name := range ordered {
 		needles = append(needles, "## "+name, "Fixture content for "+name)
 	}
