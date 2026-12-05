@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"talktoben.ai/services/api/internal/askben"
@@ -21,12 +22,12 @@ const requestTimeout = 5 * time.Second
 
 // Server serves the public API.
 type Server struct {
-	log        *slog.Logger
-	content    *content.Store
-	completer  chat.Completer
-	askBen     *askben.Store
-	questions  *qlog.Store
-	corsOrigin string
+	log         *slog.Logger
+	content     *content.Store
+	completer   chat.Completer
+	askBen      *askben.Store
+	questions   *qlog.Store
+	corsOrigins map[string]struct{}
 }
 
 // New builds a server. log may be nil, in which case slog.Default is used.
@@ -50,13 +51,25 @@ func New(
 		completer = chat.StubCompleter{}
 	}
 	return &Server{
-		log:        log,
-		content:    store,
-		completer:  completer,
-		askBen:     askBen,
-		questions:  questions,
-		corsOrigin: corsOrigin,
+		log:         log,
+		content:     store,
+		completer:   completer,
+		askBen:      askBen,
+		questions:   questions,
+		corsOrigins: originSet(corsOrigin),
 	}
+}
+
+func originSet(raw string) map[string]struct{} {
+	set := make(map[string]struct{})
+	for _, part := range strings.Split(raw, ",") {
+		origin := strings.TrimSpace(part)
+		if origin == "" {
+			continue
+		}
+		set[origin] = struct{}{}
+	}
+	return set
 }
 
 // Handler is the fully wrapped HTTP handler.
@@ -139,7 +152,7 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 func (s *Server) cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Origin")
-		if origin := r.Header.Get("Origin"); origin == s.corsOrigin {
+		if origin := r.Header.Get("Origin"); s.allowsOrigin(origin) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Accept")
@@ -150,6 +163,11 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) allowsOrigin(origin string) bool {
+	_, ok := s.corsOrigins[origin]
+	return ok
 }
 
 func (s *Server) logRequests(next http.Handler) http.Handler {

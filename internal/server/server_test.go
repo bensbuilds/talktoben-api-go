@@ -110,6 +110,28 @@ func TestChatWithAudienceMentionsOverlayInStub(t *testing.T) {
 	}
 }
 
+func TestCORSAllowsEachListedOrigin(t *testing.T) {
+	store := content.LoadForTest(t)
+	srv := New(
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		content.NewStore(store),
+		" http://localhost:3000, ,https://angular.talktoben.ai ",
+		chat.StubCompleter{},
+		nil,
+		nil,
+	)
+	for _, origin := range []string{"http://localhost:3000", "https://angular.talktoben.ai"} {
+		res := get(t, srv, "/health", origin)
+		if got := res.Header.Get("Access-Control-Allow-Origin"); got != origin {
+			t.Fatalf("origin %s ACAO = %q", origin, got)
+		}
+	}
+	res := get(t, srv, "/health", "https://evil.example")
+	if got := res.Header.Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("ACAO = %q, want empty", got)
+	}
+}
+
 func TestProfileHidesUnapprovedOrigin(t *testing.T) {
 	res := get(t, testServer(t), "/api/profile", "https://evil.example")
 	if res.StatusCode != http.StatusOK {
