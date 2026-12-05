@@ -89,6 +89,19 @@ func TestFromEnvAddrWinsOverPort(t *testing.T) {
 	}
 }
 
+func TestFromEnvJoinsDistinctOrigins(t *testing.T) {
+	t.Setenv("CHAT_PROVIDER", "stub")
+	t.Setenv("CORS_ALLOWED_ORIGIN", " https://talktoben.ai, https://angular.talktoben.ai,https://talktoben.ai ")
+	cfg, err := FromEnv()
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	const want = "https://talktoben.ai,https://angular.talktoben.ai"
+	if cfg.CORSAllowedOrigin != want {
+		t.Fatalf("CORSAllowedOrigin = %q, want %q", cfg.CORSAllowedOrigin, want)
+	}
+}
+
 func TestFromEnvRejectsWildcardOrigin(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGIN", "*")
 	t.Setenv("CHAT_PROVIDER", "stub")
@@ -173,6 +186,8 @@ func TestFromEnvErrors(t *testing.T) {
 		want string
 	}{
 		{"wildcard origin", map[string]string{"CORS_ALLOWED_ORIGIN": "*"}, "explicit origin"},
+		{"wildcard in a list", map[string]string{"CORS_ALLOWED_ORIGIN": "https://talktoben.ai,*"}, "explicit origin"},
+		{"empty list entry", map[string]string{"CORS_ALLOWED_ORIGIN": "https://talktoben.ai,"}, "explicit origin"},
 		{"bad provider", map[string]string{"CHAT_PROVIDER": "nope"}, "CHAT_PROVIDER must be"},
 		{"openai without key", map[string]string{"CHAT_PROVIDER": "OpenAI"}, "OPENAI_API_KEY is required"},
 		{"tokens not a number", map[string]string{"OPENAI_MAX_OUTPUT_TOKENS": "abc"}, "OPENAI_MAX_OUTPUT_TOKENS"},

@@ -42,16 +42,16 @@ type Config struct {
 // FromEnv reads configuration. ADDR wins over PORT when both are set.
 // PORT is the variable App Runner and most container hosts provide.
 //
+// CORS_ALLOWED_ORIGIN is one exact origin, or a comma-separated list.
+// A wildcard is rejected.
+//
 // Chat provider selection:
 //   - CHAT_PROVIDER=openai|stub
 //   - If unset: openai when OPENAI_API_KEY is present, otherwise stub
 func FromEnv() (Config, error) {
-	origin := strings.TrimSpace(os.Getenv("CORS_ALLOWED_ORIGIN"))
-	if origin == "" {
-		origin = "http://localhost:3000"
-	}
-	if origin == "*" {
-		return Config{}, fmt.Errorf("CORS_ALLOWED_ORIGIN must be one explicit origin")
+	origin, err := normalizeCORSOrigins(os.Getenv("CORS_ALLOWED_ORIGIN"))
+	if err != nil {
+		return Config{}, err
 	}
 
 	key := strings.TrimSpace(os.Getenv("OPENAI_API_KEY"))
@@ -133,6 +133,28 @@ func FromEnv() (Config, error) {
 		return Config{}, fmt.Errorf("LOG_LEVEL %q: %w", level, err)
 	}
 	return cfg, nil
+}
+
+// normalizeCORSOrigins returns a comma-separated list of exact origins.
+// A blank value is the local Next.js origin. Empty entries and "*" fail startup.
+func normalizeCORSOrigins(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		raw = "http://localhost:3000"
+	}
+	seen := map[string]struct{}{}
+	var origins []string
+	for _, part := range strings.Split(raw, ",") {
+		origin := strings.TrimSpace(part)
+		if origin == "" || strings.Contains(origin, "*") {
+			return "", fmt.Errorf("CORS_ALLOWED_ORIGIN must be explicit origins")
+		}
+		if _, ok := seen[origin]; ok {
+			continue
+		}
+		seen[origin] = struct{}{}
+		origins = append(origins, origin)
+	}
+	return strings.Join(origins, ","), nil
 }
 
 func listenAddr() string {

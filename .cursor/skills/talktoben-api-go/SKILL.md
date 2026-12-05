@@ -9,7 +9,7 @@ description: Standards and workflows for the TalkToBen Go API reference implemen
 
 1. **Contract lives in `talktoben-openapi`** — vendor `openapi.yaml` here; CI drift-checks against that repo. Python must match.
 2. **Content is external** — `CONTENT_S3_BUCKET` or `CONTENT_DIR` only. Never commit `profile.json` / `knowledge/` / `audiences/`.
-3. **CORS is one origin** — reject `*`.
+3. **CORS is an allowlist of exact origins** — comma-separated, reject `*`.
 4. **Transcripts stay in the browser** — each turn resends history; SSE `token` / `done` / `error`. The API may append the latest question (`CHAT_QUESTION_LOG_PATH`) and an Ask Ben question plus reply (`ASK_BEN_LOG_PATH`). It does not store the full transcript.
 
 ## Quality bar

@@ -21,7 +21,7 @@ Full stack steps: [`talktoben-openapi` local-dev](https://github.com/bensbuilds/
 
 ```powershell
 $env:CONTENT_DIR = "C:\Repos\talktoben-knowledge"
-$env:CORS_ALLOWED_ORIGIN = "http://localhost:3000"
+$env:CORS_ALLOWED_ORIGIN = "http://localhost:3000,http://127.0.0.1:4200"
 $env:CHAT_PROVIDER = "stub"   # or set OPENAI_API_KEY
 go run ./cmd/server
 ```
@@ -54,7 +54,7 @@ Quality bar: 100% statement coverage of `./internal/...` (exclude `cmd` mains), 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ADDR` | `:8080` | Listen address |
-| `CORS_ALLOWED_ORIGIN` | `http://localhost:3000` | Exact browser origin (`*` rejected) |
+| `CORS_ALLOWED_ORIGIN` | `http://localhost:3000` | Comma-separated exact browser origins (`*` rejected). Production allows `https://talktoben.ai` and `https://angular.talktoben.ai`. |
 | `CHAT_PROVIDER` | auto | `openai` or `stub` |
 | `OPENAI_API_KEY` | | Required for OpenAI provider |
 | `CONTENT_DIR` | | Local knowledge root (profile.json, knowledge/, audiences/) |
