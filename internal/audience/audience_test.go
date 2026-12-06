@@ -203,7 +203,7 @@ func TestApplyToProfileAndGuidance(t *testing.T) {
 	}
 
 	prompt := WithGuidance("base rules", a)
-	for _, want := range []string{"Example Corp", "Lead with integrations.", "Do not invent", "base rules"} {
+	for _, want := range []string{"Example Corp", "Lead with integrations.", "Do not invent", "base rules", "Default suggested questions"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt missing %q: %s", want, prompt)
 		}
