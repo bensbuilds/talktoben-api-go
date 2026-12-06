@@ -177,6 +177,11 @@ func WithGuidance(basePrompt string, a Audience) string {
 	b.WriteString("Do not invent employers, titles, projects, metrics, or personal details to fit the company.\n")
 	b.WriteString("If the notes do not support a claim the company might want to hear, say so in the usual unknown style.\n\n")
 	b.WriteString(strings.TrimSpace(a.Guidance))
-	b.WriteString("\n")
+	b.WriteString("\n\n")
+	b.WriteString("Default suggested questions on this page are about experience, tech stack, and what's next. ")
+	b.WriteString("Answer those, and other general career questions, from the approved notes, but lead with what this role cares about and say how it relates, including an honest gap. ")
+	b.WriteString("Personal questions stay personal. Do not give the unscoped site-wide version of a career answer.\n")
+	b.WriteString("Lead with professional experience. When a technology the role cares about also appears in an approved side project, mention that work after the professional experience and describe it as dabbling or a public project, not as expertise. ")
+	b.WriteString("Do not leave it out because it is not the main production stack, and do not make the side project the main story.\n")
 	return b.String()
 }
