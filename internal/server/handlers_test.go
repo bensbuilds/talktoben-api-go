@@ -407,6 +407,8 @@ func TestAskBenHandler(t *testing.T) {
 		srv := newServer(t, opts{askBen: store})
 		tests := []struct{ name, body, want string }{
 			{"not json", "nope", "must be JSON"},
+			{"null question", `{"question":null}`, "must be JSON"},
+			{"question not a string", `{"question":1}`, "must be JSON"},
 			{"unknown field", `{"question":"q","x":1}`, "must be JSON"},
 			{"blank question", `{"question":"  "}`, "question is required"},
 			{"too long", `{"question":"` + strings.Repeat("a", 4001) + `"}`, "too long"},

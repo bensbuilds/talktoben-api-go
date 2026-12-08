@@ -14,7 +14,7 @@ description: Standards and workflows for the TalkToBen Go API reference implemen
 
 ## Quality bar
 
-1. **100% statement coverage** of `./internal/...` — use fixtures/mocks (no real knowledge in git). Exclude `cmd/*/main.go` entrypoints only; document that exclusion. Gate CI with `go test ./internal/... -coverprofile=...` and fail under 100% once the suite reaches it (until then keep raising coverage; do not regress).
+1. **100% statement coverage** of `./internal/...` — use fixtures/mocks (no real knowledge in git). Exclude `cmd/*/main.go` entrypoints only. CI fails when `go tool cover -func` reports anything other than 100.0% for that profile.
 2. **100% godoc** on exported identifiers in `internal/` and any public packages. One-line package comments on every package. CI runs `go run ./scripts/checkgodoc`.
 3. **No smells** — `gofmt`, `go vet`, prefer `make lint` / golangci-lint clean. No unused code, silent swallowed errors, or duplicated OpenAPI behavior vs Python.
 

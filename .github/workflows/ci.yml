@@ -51,7 +51,15 @@ jobs:
       - name: Test
         env:
           CONTENT_DIR: ${{ github.workspace }}/testdata/content
-        run: go test ./...
+        run: |
+          go test ./...
+          go test ./internal/... -coverprofile=coverage.out
+          gaps=$(go tool cover -func=coverage.out | grep -v '100.0%' || true)
+          if [ -n "$gaps" ]; then
+            echo "internal statement coverage is below 100%:"
+            echo "$gaps"
+            exit 1
+          fi
 
   contract:
     name: Contract
