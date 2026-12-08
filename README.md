@@ -54,7 +54,7 @@ Quality bar: 100% statement coverage of `./internal/...` (exclude `cmd` mains), 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ADDR` | `:8080` | Listen address |
-| `CORS_ALLOWED_ORIGIN` | `http://localhost:3000` | Comma-separated exact browser origins (`*` rejected). Production allows `https://talktoben.ai` and `https://angular.talktoben.ai`. |
+| `CORS_ALLOWED_ORIGIN` | `http://localhost:3000` | Comma-separated exact browser origins (`*` rejected). Production allows `https://talktoben.ai`, `https://angular.talktoben.ai`, and `https://docs.talktoben.ai`. |
 | `CHAT_PROVIDER` | auto | `openai` or `stub` |
 | `OPENAI_API_KEY` | | Required for OpenAI provider |
 | `CONTENT_DIR` | | Local knowledge root (profile.json, knowledge/, audiences/) |

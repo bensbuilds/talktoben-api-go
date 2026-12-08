@@ -22,7 +22,7 @@ env:
   AWS_REGION: us-east-2
   ECR_REPOSITORY: talktoben-api
   SERVICE_ARN: arn:aws:ecs:us-east-2:513594860898:service/default/talktoben-api
-  CORS_ALLOWED_ORIGIN: https://talktoben.ai,https://angular.talktoben.ai
+  CORS_ALLOWED_ORIGIN: https://talktoben.ai,https://angular.talktoben.ai,https://docs.talktoben.ai
   CONTENT_S3_BUCKET: talktoben-knowledge-513594860898-us-east-2
   # Preserve Express network config on update — omitting SGs has been rolling canaries back.
   EXPRESS_SECURITY_GROUP: sg-0bc264a2dedcd95bf
