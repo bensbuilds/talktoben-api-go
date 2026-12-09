@@ -10,6 +10,7 @@ import (
 	"talktoben.ai/services/api/internal/ai"
 	"talktoben.ai/services/api/internal/chat"
 	"talktoben.ai/services/api/internal/qlog"
+	"talktoben.ai/services/api/internal/ratelimit"
 )
 
 const maxChatBodyBytes = 256 << 10 // 256 KiB
@@ -44,6 +45,9 @@ func (s *Server) chatHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := chat.Validate(req); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: err.Error()})
+		return
+	}
+	if !s.allow(w, r, ratelimit.RouteChat, false) {
 		return
 	}
 

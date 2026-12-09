@@ -407,6 +407,8 @@ func TestAskBenHandler(t *testing.T) {
 		srv := newServer(t, opts{askBen: store})
 		tests := []struct{ name, body, want string }{
 			{"not json", "nope", "must be JSON"},
+			{"null question", `{"question":null}`, "must be JSON"},
+			{"question not a string", `{"question":1}`, "must be JSON"},
 			{"unknown field", `{"question":"q","x":1}`, "must be JSON"},
 			{"blank question", `{"question":"  "}`, "question is required"},
 			{"too long", `{"question":"` + strings.Repeat("a", 4001) + `"}`, "too long"},
@@ -464,4 +466,100 @@ func TestAskBenHandler(t *testing.T) {
 			t.Fatalf("entry not persisted: %q", raw)
 		}
 	})
+}
+
+type stubLimiter struct {
+	allowed bool
+	err     error
+}
+
+func (s stubLimiter) Allow(context.Context, string, string) (bool, error) {
+	return s.allowed, s.err
+}
+
+func postAs(srv *Server, path, body, forwarded string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if forwarded != "" {
+		req.Header.Set("X-Forwarded-For", forwarded)
+	}
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestSetLimiterIgnoresNil(t *testing.T) {
+	srv := newServer(t, opts{})
+	prev := srv.limiter
+	srv.SetLimiter(nil)
+	if srv.limiter != prev {
+		t.Fatal("nil limiter replaced the counter")
+	}
+	srv.SetLimiter(stubLimiter{allowed: true})
+	if _, ok := srv.limiter.(stubLimiter); !ok {
+		t.Fatalf("limiter = %T", srv.limiter)
+	}
+}
+
+func TestChatRateLimit(t *testing.T) {
+	var calls int
+	srv := newServer(t, opts{completer: completerFunc(func(ctx context.Context, msgs []chat.Message, o chat.CompleteOptions) (<-chan chat.StreamEvent, error) {
+		calls++
+		return eventsCompleter(chat.StreamEvent{Done: true})(ctx, msgs, o)
+	})})
+	for i := 0; i < 10; i++ {
+		rec := postAs(srv, "/api/chat", oneQuestion, "198.51.100.1, 203.0.113.8")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("chat %d status = %d", i, rec.Code)
+		}
+	}
+	blocked := postAs(srv, "/api/chat", oneQuestion, "198.51.100.1, 203.0.113.8")
+	if blocked.Code != http.StatusTooManyRequests || !strings.Contains(blocked.Body.String(), "too many requests") {
+		t.Fatalf("blocked status=%d body=%s", blocked.Code, blocked.Body.String())
+	}
+	if calls != 10 {
+		t.Fatalf("completer calls = %d, want 10", calls)
+	}
+	other := postAs(srv, "/api/chat", oneQuestion, "203.0.113.9")
+	if other.Code != http.StatusOK {
+		t.Fatalf("other address status = %d", other.Code)
+	}
+
+	srv.SetLimiter(stubLimiter{err: errors.New("dynamo down")})
+	rec := postJSON(srv, "/api/chat", oneQuestion)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("chat outage status = %d, want fail-open", rec.Code)
+	}
+}
+
+func TestAskBenRateLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ask.jsonl")
+	store, err := askben.NewStore(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := newServer(t, opts{askBen: store})
+	for i := 0; i < 3; i++ {
+		rec := postJSON(srv, "/api/ask-ben", `{"question":"q?"}`)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("ask %d status = %d body=%s", i, rec.Code, rec.Body.String())
+		}
+	}
+	blocked := postJSON(srv, "/api/ask-ben", `{"question":"q?"}`)
+	if blocked.Code != http.StatusTooManyRequests {
+		t.Fatalf("blocked status = %d", blocked.Code)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(raw), "\n") != 3 {
+		t.Fatalf("log lines = %q, want 3", raw)
+	}
+
+	srv.SetLimiter(stubLimiter{err: errors.New("dynamo down")})
+	down := postJSON(srv, "/api/ask-ben", `{"question":"q?"}`)
+	if down.Code != http.StatusServiceUnavailable || !strings.Contains(down.Body.String(), "rate limit is unavailable") {
+		t.Fatalf("outage status=%d body=%s", down.Code, down.Body.String())
+	}
 }

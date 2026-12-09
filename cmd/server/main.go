@@ -22,6 +22,7 @@ import (
 	"talktoben.ai/services/api/internal/config"
 	"talktoben.ai/services/api/internal/content"
 	"talktoben.ai/services/api/internal/qlog"
+	"talktoben.ai/services/api/internal/ratelimit"
 	"talktoben.ai/services/api/internal/server"
 )
 
@@ -64,6 +65,7 @@ func main() {
 		"ask_ben_log", askBen.Path(),
 		"ask_ben_webhook", cfg.AskBenWebhookURL != "",
 		"chat_question_log", questions.Path(),
+		"rate_limit_table", cfg.RateLimitTable,
 	)
 	if err := serve(logger, cfg, store, completer, askBen, questions); err != nil {
 		logger.Error("server", "err", err)
@@ -132,9 +134,18 @@ func serve(
 		}()
 	}
 
+	api := server.New(logger, store, cfg.CORSAllowedOrigin, completer, askBen, questions)
+	if cfg.RateLimitTable != "" {
+		limiter, err := ratelimit.Open(ctx, cfg.AWSRegion, cfg.RateLimitTable)
+		if err != nil {
+			return fmt.Errorf("rate limit: %w", err)
+		}
+		api.SetLimiter(limiter)
+	}
+
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(logger, store, cfg.CORSAllowedOrigin, completer, askBen, questions).Handler(),
+		Handler:           api.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		// ReadTimeout bounds how long the server waits for the request
 		// itself. It does not cut off the response. WriteTimeout stays

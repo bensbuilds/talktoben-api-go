@@ -118,7 +118,7 @@ func clearEnv(t *testing.T) {
 		"ADDR", "PORT", "CORS_ALLOWED_ORIGIN", "LOG_LEVEL", "LOG_FORMAT", "CHAT_PROVIDER",
 		"OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_MAX_OUTPUT_TOKENS", "ASK_BEN_LOG_PATH",
 		"ASK_BEN_WEBHOOK_URL", "CHAT_QUESTION_LOG_PATH", "CONTENT_S3_BUCKET", "CONTENT_DIR",
-		"AWS_REGION", "AWS_DEFAULT_REGION",
+		"AWS_REGION", "AWS_DEFAULT_REGION", "RATE_LIMIT_TABLE",
 	} {
 		t.Setenv(k, "")
 	}
@@ -148,6 +148,7 @@ func TestFromEnvDefaultsAndOverrides(t *testing.T) {
 	t.Setenv("CONTENT_S3_BUCKET", " bucket ")
 	t.Setenv("CONTENT_DIR", " /content ")
 	t.Setenv("AWS_DEFAULT_REGION", " eu-west-1 ")
+	t.Setenv("RATE_LIMIT_TABLE", " talktoben-rate-limit ")
 	cfg, err = FromEnv()
 	if err != nil {
 		t.Fatalf("FromEnv() error = %v", err)
@@ -168,6 +169,7 @@ func TestFromEnvDefaultsAndOverrides(t *testing.T) {
 		ContentDir:          "/content",
 		ContentPoll:         time.Minute,
 		AWSRegion:           "eu-west-1",
+		RateLimitTable:      "talktoben-rate-limit",
 	}
 	if cfg != want {
 		t.Fatalf("cfg = %+v\nwant %+v", cfg, want)
