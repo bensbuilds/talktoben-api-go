@@ -16,6 +16,7 @@ import (
 	"talktoben.ai/services/api/internal/content"
 	"talktoben.ai/services/api/internal/profile"
 	"talktoben.ai/services/api/internal/qlog"
+	"talktoben.ai/services/api/internal/ratelimit"
 )
 
 const requestTimeout = 5 * time.Second
@@ -27,6 +28,7 @@ type Server struct {
 	completer   chat.Completer
 	askBen      *askben.Store
 	questions   *qlog.Store
+	limiter     ratelimit.Limiter
 	corsOrigins map[string]struct{}
 }
 
@@ -56,8 +58,37 @@ func New(
 		completer:   completer,
 		askBen:      askBen,
 		questions:   questions,
+		limiter:     ratelimit.NewMemory(),
 		corsOrigins: originSet(corsOrigin),
 	}
+}
+
+// SetLimiter replaces the in-memory counter. A nil limiter is ignored.
+func (s *Server) SetLimiter(l ratelimit.Limiter) {
+	if l != nil {
+		s.limiter = l
+	}
+}
+
+// allow writes 429 when the caller is over the route budget.
+// A counter outage stops Ask Ben and lets chat continue, because chat can still spend the OpenAI cap.
+func (s *Server) allow(w http.ResponseWriter, r *http.Request, route string, failClosed bool) bool {
+	ip := ratelimit.ClientIP(r)
+	allowed, err := s.limiter.Allow(r.Context(), ip, route)
+	if err != nil {
+		s.log.Warn("rate limit", "route", route, "err", err)
+		if failClosed {
+			writeJSON(w, http.StatusServiceUnavailable, errorBody{Error: "rate limit is unavailable"})
+			return false
+		}
+		return true
+	}
+	if !allowed {
+		s.log.Warn("rate limit exceeded", "route", route, "ip", ip)
+		writeJSON(w, http.StatusTooManyRequests, errorBody{Error: "too many requests"})
+		return false
+	}
+	return true
 }
 
 func originSet(raw string) map[string]struct{} {

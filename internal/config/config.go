@@ -37,6 +37,7 @@ type Config struct {
 	ContentDir          string
 	ContentPoll         time.Duration
 	AWSRegion           string
+	RateLimitTable      string
 }
 
 // FromEnv reads configuration. ADDR wins over PORT when both are set.
@@ -124,6 +125,7 @@ func FromEnv() (Config, error) {
 		ContentDir:          strings.TrimSpace(os.Getenv("CONTENT_DIR")),
 		ContentPoll:         time.Duration(pollSeconds) * time.Second,
 		AWSRegion:           region,
+		RateLimitTable:      strings.TrimSpace(os.Getenv("RATE_LIMIT_TABLE")),
 	}
 	level := strings.TrimSpace(os.Getenv("LOG_LEVEL"))
 	if level == "" {

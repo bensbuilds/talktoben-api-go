@@ -25,8 +25,9 @@ docker build -t talktoben-api .
 | `OPENAI_API_KEY` | Secrets Manager `talktoben/openai` → JSON key `OPENAI_API_KEY` |
 | `CONTENT_S3_BUCKET` | `talktoben-knowledge-513594860898-us-east-2` |
 | `AWS_REGION` | `us-east-2` |
+| `RATE_LIMIT_TABLE` | `talktoben-rate-limit` |
 
-Task role `talktoben-api-task-role` needs `s3:GetObject` / `s3:ListBucket` on that bucket.
+Task role `talktoben-api-task-role` needs `s3:GetObject` / `s3:ListBucket` on that bucket and `dynamodb:UpdateItem` on `talktoben-rate-limit`. Apply the infra change that creates the table before this env var is set. A missing table lets chat continue and refuses Ask Ben.
 
 Private content: [`bensbuilds/talktoben-knowledge`](https://github.com/bensbuilds/talktoben-knowledge) → S3 via Actions.
 

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"talktoben.ai/services/api/internal/askben"
+	"talktoben.ai/services/api/internal/ratelimit"
 )
 
 // nonNullString decodes a JSON string and rejects explicit JSON null.
@@ -59,6 +60,9 @@ func (s *Server) askBenHandler(w http.ResponseWriter, r *http.Request) {
 	reply := strings.TrimSpace(string(body.Reply))
 	if len(reply) > 8000 {
 		reply = reply[:8000]
+	}
+	if !s.allow(w, r, ratelimit.RouteAskBen, true) {
+		return
 	}
 
 	entry := askben.Entry{
