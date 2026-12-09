@@ -219,6 +219,7 @@ type statusWriter struct {
 	wrote  bool
 }
 
+// WriteHeader records the status code once and forwards it.
 func (w *statusWriter) WriteHeader(status int) {
 	if w.wrote {
 		return
@@ -228,6 +229,7 @@ func (w *statusWriter) WriteHeader(status int) {
 	w.ResponseWriter.WriteHeader(status)
 }
 
+// Write records status 200 when the handler never called WriteHeader.
 func (w *statusWriter) Write(b []byte) (int, error) {
 	if !w.wrote {
 		w.status = http.StatusOK
@@ -236,10 +238,12 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
+// Unwrap returns the underlying ResponseWriter.
 func (w *statusWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
+// Flush flushes the underlying writer when it supports flushing.
 func (w *statusWriter) Flush() {
 	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
 		flusher.Flush()

@@ -36,11 +36,12 @@ curl.exe "http://localhost:8080/api/profile?for=example"
 
 ## Tests / lint
 
-CI runs `gofmt`, `go vet`, `golangci-lint`, tests, and a Schemathesis contract job against `openapi.yaml`. Locally (synthetic fixtures; `CONTENT_DIR` optional):
+CI runs `gofmt`, `go vet`, `go run ./scripts/checkgodoc`, `golangci-lint`, tests, and a Schemathesis contract job against `openapi.yaml`. Locally (synthetic fixtures; `CONTENT_DIR` optional):
 
 ```powershell
 gofmt -l .
 go vet ./...
+go run ./scripts/checkgodoc
 # make lint   # golangci-lint
 $env:CHAT_PROVIDER = "stub"
 go test ./internal/...

@@ -93,10 +93,12 @@ type NotifyError struct {
 	Entry Entry
 }
 
+// Error describes the webhook failure after the entry was saved.
 func (e *NotifyError) Error() string {
 	return fmt.Sprintf("askben webhook: %v", e.Err)
 }
 
+// Unwrap returns the webhook error.
 func (e *NotifyError) Unwrap() error {
 	return e.Err
 }
