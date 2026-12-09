@@ -29,6 +29,8 @@ jobs:
           fi
       - name: Vet
         run: go vet ./...
+      - name: Godoc
+        run: go run ./scripts/checkgodoc
       - name: Lint
         uses: golangci/golangci-lint-action@v9
         with:

@@ -15,6 +15,7 @@ import (
 // Standard encoding/json silently treats null as "" for string fields.
 type nonNullString string
 
+// UnmarshalJSON rejects JSON null and non-strings instead of treating them as empty.
 func (s *nonNullString) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		return errors.New("must be a string, not null")
