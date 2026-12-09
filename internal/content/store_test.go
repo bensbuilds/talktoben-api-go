@@ -31,6 +31,24 @@ func (s *seqS3) GetObject(ctx context.Context, in *s3.GetObjectInput, opts ...fu
 	return s.fakeS3.GetObject(ctx, in, opts...)
 }
 
+// failLaterS3 lets the first manifest reads succeed, then fails a later one.
+type failLaterS3 struct {
+	*fakeS3
+	failOn int
+	calls  int
+	err    error
+}
+
+func (s *failLaterS3) GetObject(ctx context.Context, in *s3.GetObjectInput, opts ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
+	if in.Key != nil && *in.Key == manifestKey {
+		s.calls++
+		if s.calls >= s.failOn {
+			return nil, s.err
+		}
+	}
+	return s.fakeS3.GetObject(ctx, in, opts...)
+}
+
 func bucketWithRevision(rev string) *fakeS3 {
 	f := fixtureBucket()
 	f.objects[manifestKey] = `{"revision":"` + rev + `"}`
@@ -99,6 +117,24 @@ func TestReadRevisionErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoadS3WithFailsWhenRevisionReadFails(t *testing.T) {
+	t.Run("before load", func(t *testing.T) {
+		f := fixtureBucket()
+		f.getErr[manifestKey] = errors.New("throttled")
+		_, err := loadS3With(t.Context(), f, "b")
+		if err == nil || !strings.Contains(err.Error(), "throttled") {
+			t.Fatalf("loadS3With() error = %v", err)
+		}
+	})
+	t.Run("after load", func(t *testing.T) {
+		client := &failLaterS3{fakeS3: bucketWithRevision("r1"), failOn: 2, err: errors.New("throttled")}
+		_, err := loadS3With(t.Context(), client, "b")
+		if err == nil || !strings.Contains(err.Error(), "throttled") {
+			t.Fatalf("loadS3With() error = %v", err)
+		}
+	})
 }
 
 func TestReadRevisionTrimsWhitespace(t *testing.T) {

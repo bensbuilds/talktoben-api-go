@@ -45,7 +45,7 @@ go run ./scripts/checkgodoc
 # make lint   # golangci-lint
 $env:CHAT_PROVIDER = "stub"
 go test ./internal/...
-make cover    # ./internal/... statement coverage (target 100%)
+make cover    # ./internal/... statement coverage (CI fails under 100%)
 ```
 
 Quality bar: 100% statement coverage of `./internal/...` (exclude `cmd` mains), godoc on exports, golangci-lint clean. See `.cursor/skills/talktoben-api-go/`.
