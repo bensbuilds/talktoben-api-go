@@ -47,30 +47,43 @@ func missingDocs(root string) ([]string, error) {
 }
 
 func missingDocsInDir(dir string) ([]string, error) {
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, skipTests, parser.ParseComments)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
-	var problems []string
-	for _, pkg := range pkgs {
-		if !packageDocumented(pkg) {
-			problems = append(problems, fmt.Sprintf("%s: package %s is missing a package comment", filepath.ToSlash(dir), pkg.Name))
+	fset := token.NewFileSet()
+	filesByPackage := map[string][]*ast.File{}
+	var packageOrder []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
 		}
-		for _, file := range pkg.Files {
+		file, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.ParseComments)
+		if err != nil {
+			return nil, err
+		}
+		pkgName := file.Name.Name
+		if _, seen := filesByPackage[pkgName]; !seen {
+			packageOrder = append(packageOrder, pkgName)
+		}
+		filesByPackage[pkgName] = append(filesByPackage[pkgName], file)
+	}
+	var problems []string
+	for _, pkgName := range packageOrder {
+		files := filesByPackage[pkgName]
+		if !packageDocumented(files) {
+			problems = append(problems, fmt.Sprintf("%s: package %s is missing a package comment", filepath.ToSlash(dir), pkgName))
+		}
+		for _, file := range files {
 			problems = append(problems, missingDocsInFile(fset, file)...)
 		}
 	}
 	return problems, nil
 }
 
-func skipTests(info os.FileInfo) bool {
-	name := info.Name()
-	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
-}
-
-func packageDocumented(pkg *ast.Package) bool {
-	for _, file := range pkg.Files {
+func packageDocumented(files []*ast.File) bool {
+	for _, file := range files {
 		if file.Doc != nil {
 			return true
 		}
