@@ -15,8 +15,9 @@ import (
 
 // Route names are the middle segment of every counter key.
 const (
-	RouteChat   = "chat"
-	RouteAskBen = "ask-ben"
+	RouteChat        = "chat"
+	RouteAskBen      = "ask-ben"
+	RouteRoleOverlay = "role-overlay"
 )
 
 // Limiter decides whether one caller may proceed for a route.
@@ -41,6 +42,9 @@ var routeWindows = map[string][]window{
 	},
 	RouteAskBen: {
 		{seconds: 3600, limit: 3},
+	},
+	RouteRoleOverlay: {
+		{seconds: 3600, limit: 5},
 	},
 }
 

@@ -209,3 +209,30 @@ func TestApplyToProfileAndGuidance(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogIncluding(t *testing.T) {
+	catalog, err := LoadMap(map[string][]byte{"example.json": []byte(exampleJSON)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := catalog.Including(nil); got.Len() != catalog.Len() {
+		t.Fatalf("empty extras len = %d", got.Len())
+	}
+	extra := Audience{
+		ID: "role-aaa", Label: "L", Company: "C", OpeningMessage: "Hi", Guidance: "Focus.",
+	}
+	curated := Audience{
+		ID: "example", Label: "Other", Company: "Other", OpeningMessage: "Hi", Guidance: "No.",
+	}
+	merged := catalog.Including([]Audience{extra, curated})
+	if got, ok := merged.Lookup("example"); !ok || got.Company != "Example Corp" {
+		t.Fatalf("curated = %+v %v", got, ok)
+	}
+	if _, ok := merged.Lookup("role-aaa"); !ok {
+		t.Fatal("missing generated audience")
+	}
+	var empty Catalog
+	if empty.Including([]Audience{extra}).Len() != 1 {
+		t.Fatal("nil catalog")
+	}
+}

@@ -52,7 +52,7 @@ func (s *Server) chatHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	audienceID := ""
-	if a, ok := s.content.Current().Audiences.Lookup(req.Audience); ok {
+	if a, ok := s.lookupAudience(req.Audience); ok {
 		audienceID = a.ID
 	}
 

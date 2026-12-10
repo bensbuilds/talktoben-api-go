@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -17,19 +18,22 @@ import (
 	"talktoben.ai/services/api/internal/profile"
 	"talktoben.ai/services/api/internal/qlog"
 	"talktoben.ai/services/api/internal/ratelimit"
+	"talktoben.ai/services/api/internal/roleoverlay"
 )
 
 const requestTimeout = 5 * time.Second
 
 // Server serves the public API.
 type Server struct {
-	log         *slog.Logger
-	content     *content.Store
-	completer   chat.Completer
-	askBen      *askben.Store
-	questions   *qlog.Store
-	limiter     ratelimit.Limiter
-	corsOrigins map[string]struct{}
+	log          *slog.Logger
+	content      *content.Store
+	completer    chat.Completer
+	askBen       *askben.Store
+	questions    *qlog.Store
+	limiter      ratelimit.Limiter
+	corsOrigins  map[string]struct{}
+	overlays     *roleoverlay.Store
+	fetchPosting func(context.Context, string) (string, error)
 }
 
 // New builds a server. log may be nil, in which case slog.Default is used.
@@ -53,13 +57,23 @@ func New(
 		completer = chat.StubCompleter{}
 	}
 	return &Server{
-		log:         log,
-		content:     store,
-		completer:   completer,
-		askBen:      askBen,
-		questions:   questions,
-		limiter:     ratelimit.NewMemory(),
-		corsOrigins: originSet(corsOrigin),
+		log:          log,
+		content:      store,
+		completer:    completer,
+		askBen:       askBen,
+		questions:    questions,
+		limiter:      ratelimit.NewMemory(),
+		corsOrigins:  originSet(corsOrigin),
+		overlays:     roleoverlay.NewStore(),
+		fetchPosting: roleoverlay.Fetch,
+	}
+}
+
+// SetOverlayStore shares generated overlays with the chat completer.
+// A nil store is ignored.
+func (s *Server) SetOverlayStore(store *roleoverlay.Store) {
+	if store != nil {
+		s.overlays = store
 	}
 }
 
@@ -116,6 +130,7 @@ func (s *Server) Handler() http.Handler {
 
 	root := http.NewServeMux()
 	root.Handle("/api/chat", allowMethod(http.MethodPost, s.chatHandler))
+	root.Handle("/api/role-overlays", allowMethod(http.MethodPost, s.roleOverlayHandler))
 	root.Handle("/", http.TimeoutHandler(short, requestTimeout, "{\"error\":\"timeout\"}\n"))
 
 	var handler http.Handler = root
@@ -139,7 +154,7 @@ func (s *Server) profileFor(audienceID string) profile.Profile {
 	current := s.content.Current()
 	doc := current.Profile
 	doc.Audience = nil
-	a, ok := current.Audiences.Lookup(audienceID)
+	a, ok := s.lookupAudience(audienceID)
 	if !ok {
 		return doc
 	}

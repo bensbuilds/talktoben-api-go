@@ -65,7 +65,7 @@ Quality bar: 100% statement coverage of `./internal/...` (exclude `cmd` mains), 
 | `ASK_BEN_LOG_PATH` | `data/ask-ben.jsonl` | JSONL log for "Send this question to the real Ben" (question and reply) |
 | `ASK_BEN_WEBHOOK_URL` | | Optional webhook that receives the same Ask Ben payload |
 | `CHAT_QUESTION_LOG_PATH` | `data/chat-questions.jsonl` | JSONL log of the latest question from each chat turn, not the transcript |
-| `RATE_LIMIT_TABLE` | | DynamoDB table for the shared per-address counter. Empty uses an in-process counter (10 chats/minute, 30 chats/5 minutes, 3 Ask Ben/hour). |
+| `RATE_LIMIT_TABLE` | | DynamoDB table for the shared per-address counter. Empty uses an in-process counter (10 chats/minute, 30 chats/5 minutes, 3 Ask Ben/hour, 5 role overlays/hour). |
 
 ## Deploy
 

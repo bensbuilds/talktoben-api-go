@@ -23,6 +23,7 @@ import (
 	"talktoben.ai/services/api/internal/content"
 	"talktoben.ai/services/api/internal/qlog"
 	"talktoben.ai/services/api/internal/ratelimit"
+	"talktoben.ai/services/api/internal/roleoverlay"
 	"talktoben.ai/services/api/internal/server"
 )
 
@@ -40,7 +41,8 @@ func main() {
 		os.Exit(1)
 	}
 	store := content.NewStore(bundle)
-	completer, err := newCompleter(cfg, store)
+	overlays := roleoverlay.NewStore()
+	completer, err := newCompleter(cfg, store, overlays)
 	if err != nil {
 		logger.Error("chat provider", "err", err)
 		os.Exit(1)
@@ -67,7 +69,7 @@ func main() {
 		"chat_question_log", questions.Path(),
 		"rate_limit_table", cfg.RateLimitTable,
 	)
-	if err := serve(logger, cfg, store, completer, askBen, questions); err != nil {
+	if err := serve(logger, cfg, store, completer, askBen, questions, overlays); err != nil {
 		logger.Error("server", "err", err)
 		os.Exit(1)
 	}
@@ -82,7 +84,7 @@ func newLogger(w io.Writer, cfg config.Config) *slog.Logger {
 	return slog.New(handler)
 }
 
-func newCompleter(cfg config.Config, store *content.Store) (chat.Completer, error) {
+func newCompleter(cfg config.Config, store *content.Store, overlays *roleoverlay.Store) (chat.Completer, error) {
 	switch cfg.ChatProvider {
 	case config.ProviderStub:
 		return chat.StubCompleter{}, nil
@@ -90,7 +92,7 @@ func newCompleter(cfg config.Config, store *content.Store) (chat.Completer, erro
 		return ai.NewOpenAI(ai.OpenAIConfig{
 			APIKey:          cfg.OpenAIAPIKey,
 			Model:           cfg.OpenAIModel,
-			Source:          contentSource(store),
+			Source:          contentSource(store, overlays),
 			MaxOutputTokens: cfg.MaxOutputTokens,
 		})
 	default:
@@ -99,10 +101,10 @@ func newCompleter(cfg config.Config, store *content.Store) (chat.Completer, erro
 }
 
 // contentSource adapts the store to the completer's per-request lookup.
-func contentSource(store *content.Store) ai.ContentSource {
+func contentSource(store *content.Store, overlays *roleoverlay.Store) ai.ContentSource {
 	return func() (string, audience.Catalog) {
 		current := store.Current()
-		return current.Knowledge.SystemPrompt(), current.Audiences
+		return current.Knowledge.SystemPrompt(), current.Audiences.Including(overlays.List())
 	}
 }
 
@@ -113,6 +115,7 @@ func serve(
 	completer chat.Completer,
 	askBen *askben.Store,
 	questions *qlog.Store,
+	overlays *roleoverlay.Store,
 ) error {
 	// Interrupt is Ctrl+C in a terminal. SIGTERM is what a process manager
 	// sends before it kills the process. Either one cancels ctx, which starts
@@ -135,6 +138,7 @@ func serve(
 	}
 
 	api := server.New(logger, store, cfg.CORSAllowedOrigin, completer, askBen, questions)
+	api.SetOverlayStore(overlays)
 	if cfg.RateLimitTable != "" {
 		limiter, err := ratelimit.Open(ctx, cfg.AWSRegion, cfg.RateLimitTable)
 		if err != nil {

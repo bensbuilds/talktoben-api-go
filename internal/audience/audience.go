@@ -123,6 +123,24 @@ func (a Audience) Validate() error {
 	return nil
 }
 
+// Including returns a catalog that keeps curated audiences and adds extras it does not already have.
+func (c Catalog) Including(extras []Audience) Catalog {
+	if len(extras) == 0 {
+		return c
+	}
+	next := make(map[string]Audience, len(c.byID)+len(extras))
+	for id, doc := range c.byID {
+		next[id] = doc
+	}
+	for _, extra := range extras {
+		if _, exists := next[extra.ID]; exists {
+			continue
+		}
+		next[extra.ID] = extra
+	}
+	return Catalog{byID: next}
+}
+
 // Lookup returns an audience by id.
 func (c Catalog) Lookup(id string) (Audience, bool) {
 	id = strings.TrimSpace(id)
