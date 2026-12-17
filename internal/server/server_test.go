@@ -56,6 +56,15 @@ func TestProfile(t *testing.T) {
 	if res.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatal("missing nosniff header")
 	}
+	if res.Header.Get("Strict-Transport-Security") != "max-age=31536000; includeSubDomains" {
+		t.Fatal("missing HSTS header")
+	}
+	if res.Header.Get("Referrer-Policy") != "strict-origin-when-cross-origin" {
+		t.Fatal("missing referrer policy")
+	}
+	if res.Header.Get("Permissions-Policy") != "camera=(), microphone=(), geolocation=()" {
+		t.Fatal("missing permissions policy")
+	}
 	var body profile.Profile
 	decode(t, res, &body)
 	if body.Name != "Benjamin" || body.DisplayName == "" {
